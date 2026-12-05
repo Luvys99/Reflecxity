@@ -2,6 +2,7 @@
 
 이 저장소의 코드는 다음 작업의 본보기가 됩니다. 기존 코드의 패턴을 따르되,
 따르려는 패턴이 우회 코드나 중복으로 보이면 복제하지 말고 먼저 알려 주세요.
+코드 작성 원칙은 docs/CLEAN_CODE.md, Git·코드 컨벤션은 docs/CONVENTION.md를 따릅니다.
 
 ## 문제를 고칠 때
 - 증상을 덮지 말고 근본 원인을 고칩니다. sleep, 재시도, 예외 무시, 경고 억제로
@@ -10,28 +11,24 @@
   규칙이 틀렸다고 판단되면 고치기 전에 이유를 말해 주세요.
 - 옳은 일을 하지 않은 이유를 주석이나 문서에 적어 두지 않습니다.
   주석은 코드만으로 알 수 없는 사실에만 씁니다.
+- 새로 만들기 전에 기존 함수·파일이 있는지 먼저 찾습니다.
 
 ## 작업을 끝냈다고 말하기 전에
 - 빌드와 전체 테스트를 실행하고 결과를 보여 주세요.
 - 동작이 바뀌었다면 실제로 실행해 확인한 증거(요청과 응답, 로그, 스크린샷)를 남겨 주세요.
 - 확인하지 못한 부분이 있으면 그대로 밝혀 주세요.
 
+## PR을 올리기 전에
+- issue-note 스킬로 docs/issues/<이슈번호>-<기능명>.md를 작성해 같은 PR에 넣습니다.
+- 확인한 할 일만 이슈 체크박스에 체크합니다.
+- 서버와 앱의 약속(URL·응답 키·Redis 키)을 바꿨다면 앱(`android/`), 양쪽 테스트, API 매뉴얼(`backend/MainServer/manual.txt`)도 같은 PR에서 바꿉니다(#63).
+
 ## 같은 지적을 다시 받았을 때
 - 이 문서에 문장을 추가하기보다, 린트 규칙이나 아키텍처 테스트나 타입으로
   자동 차단할 방법을 먼저 제안해 주세요.
 
-## 이름 짓기 (#25, 클린 코드 2·3장)
-- 이름만 보고 무엇을 담는지·하는지 알 수 있게 짓습니다. 한 글자·축약 금지 (`r` → `redis_client`, `msg_id` → `message_id`). 짧은 반복문의 `i`만 예외
-- 여러 개를 담으면 복수형 (`voice_file_names`)
-- 함수는 동사로 시작 (`mark_job_failed`), 변수는 명사
-- 한 개념에 한 단어: 작업 = `job`, 할 일 목록 = `stream`, 처리 = `process`
-- 값은 이름 있는 상수로, 이름에 대상과 단위를 넣습니다 (`WAIT_FOR_JOB_MS`)
-- 이름에 타입·방식 꼬리(`_async`, `_list`)를 붙이지 않습니다
-- 단계마다 주석을 달아야 읽히는 함수는, 그 단계를 이름 있는 함수로 뺄 수 있는지 먼저 봅니다
-- 서버 안의 이름은 원래 팀 코드까지 이 규칙대로 고쳤습니다(#58). 앱과 서버의 약속(URL·응답 키)도 고쳤습니다(#63): 주소는 명사 복수형(`/users/{uuid}/recordings`, `/users/{uuid}/training`), 앱은 한국어 문장이 아니라 `status` 같은 값으로 판단합니다. 약속을 바꿀 때는 서버만 바꾸지 말고 앱(`android/`)과 Main 테스트를 같은 PR에서 바꿉니다
-
 ## 명령어
-- 빌드: 없음 (Python은 빌드 단계가 없고, Android 빌드는 이 저장소의 개선 범위 밖)
+- Android 빌드: `cd android && JAVA_HOME=~/Library/Java/JavaVirtualMachines/ms-17.0.20.1/Contents/Home ./gradlew assembleDebug` (Gradle 7.4라 JDK 17, `android/local.properties` 필요)
 - 테스트 (Mac Redis가 켜져 있어야 함, 테스트용 DB 15번만 씀)
   - Main: `cd backend/MainServer && .venv/bin/python -m pytest tests` (앱이 받는 업로드·학습·TTS API 응답)
   - Model: `cd backend/ModelServer && .venv/bin/python -m pytest tests` (학습·TTS 워커 규칙, Mac Redis가 켜져 있어야 함, 테스트용 DB 15번만 씀)

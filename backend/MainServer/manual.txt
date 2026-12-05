@@ -1,100 +1,103 @@
-## 파일 업로드 및 관리 시스템 API 매뉴얼
+## Main Server API 매뉴얼 (앱 개발용)
 
-**프론트엔드 개발자를 위한 안내**
+앱(android/)이 부르는 Main Server API를 정리한다. 코드 기준: main.py
+- 서버를 켜면 http://localhost:28300/docs 에서 같은 내용을 보고 직접 호출할 수 있다 (DOCS_ENABLED=false면 꺼짐)
+- API를 바꾸면 이 문서와 앱(MainApi), Main 테스트를 같은 PR에서 바꾼다
 
-이 API는 음성 데이터를 업로드하고 관리하며, 개인화된 음성 모델을 생성하고 TTS(텍스트 음성 변환) 기능을 제공합니다. 
+**공통**
+
+*   **앱 키:** 서버 .env에 APP_KEY가 있으면 모든 요청에 헤더 `X-App-Key`가 같아야 한다. 없거나 다르면 401
+*   **요청 수 제한:** 넘으면 429 + `Retry-After`(몇 초 뒤 다시) 헤더. 횟수는 .env로 바꾼다
+
+    | 기능 | 기본 | 세는 기준 |
+    | --- | --- | --- |
+    | 사용자 생성 | 1시간 5번 | IP |
+    | 녹음 업로드 | 1시간 30번 | 사용자 |
+    | 학습 요청 | 1시간 3번 | IP |
+    | TTS | 1분 10번 | 사용자 |
+    | 번역 | 1분 30번 | IP |
+
+*   **판단 기준:** 앱은 응답 문장이 아니라 상태 코드와 `status` 같은 값으로 판단한다
 
 **1. 사용자 생성**
 
-*   **요청 방식:** POST
-*   **URL:** `/users`
-*   **데이터:** 없음 (빈 요청)
-*   **응답:** 
-    *   성공: `{ "uuid": "사용자 고유 UUID" }`
-    *   실패: 500 에러 (사용자 생성 및 저장 오류)
+*   **요청:** POST `/users` (본문 없음)
+*   **응답:**
+    *   성공: `{ "uuid": "사용자 UUID", "message": "사용자 생성 및 저장 성공" }`
+    *   실패: 500 (DB 저장 오류)
 
-**2. 파일 업로드**
+**2. 사용자 삭제**
 
-*   **요청 방식:** POST
-*   **URL:** `/users/{user_uuid}/recordings`
-*   **데이터:** 
-    *   `user_uuid`: 사용자 고유 UUID
-    *   `file`: 업로드할 녹음 파일 (.m4a, .ogg, .wav만, 그 밖은 400)
-*   **응답:** 
-    *   성공: `{ "message": "파일 업로드 성공", "file_path": "파일 경로" }`
-    *   실패:
-        *   400 에러 (허용되지 않은 파일 형식)
-        *   500 에러 (파일 업로드 오류)
+*   **요청:** DELETE `/users/{user_uuid}`
+*   Model Server의 녹음·모델 폴더를 지운 뒤 DB에서 사용자를 지운다
+*   **응답:**
+    *   성공: `{ "message": "사용자 삭제 성공" }` (없는 사용자도 성공으로 답한다)
+    *   실패: 500 (Model Server 연결·삭제 오류)
 
-**3. 파일 목록 조회**
+**3. 녹음 업로드**
 
-*   **요청 방식:** GET
-*   **URL:** `/users/{user_uuid}/recordings`
-*   **데이터:** 
-    *   `user_uuid`: 사용자 고유 UUID
-*   **응답:** 
-    *   성공: `{ "files": [ "파일 이름 1", "파일 이름 2", ... ] }`
-    *   실패: 500 에러 (파일 목록 조회 오류)
+*   **요청:** POST `/users/{user_uuid}/recordings` (multipart)
+    *   `file`: 녹음 파일 (.m4a, .ogg, .wav만)
+*   **응답:**
+    *   성공: `{ "message": "파일 업로드 성공", "file_path": "Model Server에 저장된 경로" }`
+    *   실패: 400 (허용되지 않은 파일 형식), 500 (Model Server 오류)
 
-**4. 파일 삭제**
+**4. 녹음 목록**
 
-*   **요청 방식:** DELETE
-*   **URL:** `/users/{user_uuid}/recordings/{filename}`
-*   **데이터:** 
-    *   `user_uuid`: 사용자 고유 UUID
-    *   `filename`: 삭제할 파일 이름
-*   **응답:** 
+*   **요청:** GET `/users/{user_uuid}/recordings`
+*   **응답:**
+    *   성공: `{ "files": ["파일 이름 1", "파일 이름 2", ...] }`
+    *   실패: 500 (Model Server 오류)
+
+**5. 녹음 삭제**
+
+*   **요청:** DELETE `/users/{user_uuid}/recordings/{filename}`
+*   **응답:**
     *   성공: `{ "message": "파일 삭제 성공" }`
-    *   실패:
-        *   404 에러 (파일을 찾을 수 없음)
-        *   500 에러 (파일 삭제 오류)
+    *   실패: 500 (없는 파일도 500. Model Server의 404를 그대로 넘기지 않는다)
 
-**5. 학습 요청**
+**6. 학습 요청**
 
-*   **요청 방식:** POST
-*   **URL:** `/users/{user_uuid}/training`
-*   **데이터:** 없음 (빈 요청)
-*   **응답:** 지금 학습 상태 (아래 6번과 같은 모양). 이미 대기·학습 중이면 새로 넣지 않고 그 상태를 돌려준다
+*   **요청:** POST `/users/{user_uuid}/training` (본문 없음)
+*   Redis 대기열에 넣고, Windows 학습 워커가 꺼내 학습한다
+*   **응답:** 지금 학습 상태 (7번과 같은 모양). 이미 대기·학습 중이면 새로 넣지 않고 그 상태를 돌려준다
 
-**6. 학습 상태**
+**7. 학습 상태**
 
-*   **요청 방식:** GET
-*   **URL:** `/users/{user_uuid}/training`
-*   **응답:** `status` 값으로 판단한다 (문장 비교 금지)
+*   **요청:** GET `/users/{user_uuid}/training`
+*   **응답:** 항상 200, `status` 값으로 판단한다
     *   `{ "status": "none" }`: 학습 요청이 없음
     *   `{ "status": "queued", "position": 3 }`: 대기 중. 내 앞에 `position - 1`개
     *   `{ "status": "progress", "position": 1, "elapsed_seconds": 95 }`: 학습 중. 시작한 뒤 지난 초
     *   `{ "status": "success" }`: 학습 끝
-    *   `{ "status": "fail", "error": "모델 생성 실패" }`: 학습 실패 (시간 초과도 여기)
+    *   `{ "status": "fail", "error": "모델 생성 실패" }`: 학습 실패
+    *   `{ "status": "fail", "error": "모델 생성 시간 초과" }`: 10분(MODEL_GENERATION_TIMEOUT)이 넘도록 끝나지 않음
 
-**7. TTS 합성 요청**
+**8. TTS (문장 → 내 목소리)**
 
-*   **요청 방식:** POST
-*   **URL:** `/users/{user_uuid}/tts`
-*   **데이터:** 
-    *   `user_uuid`: 사용자 고유 UUID
-    *   `tts_text`: TTS 합성에 사용할 텍스트
-    *   `pitch`: 음성 높낮이 (기본값: 3)
-*   **응답:** 
-    *   성공: TTS 합성 결과 WAV 파일
-    *   실패: 500 에러 (TTS 요청 오류)
+*   **요청:** POST `/users/{user_uuid}/tts` (form)
+    *   `tts_text`: 읽을 문장
+    *   `pitch`: 음 높이 (선택). 안 보내면 학습 때 잰 자동 피치, 그것도 없으면 config.ini 기본값(3)
+*   Redis 대기열에 넣고 Windows TTS 워커가 끝낼 때까지 최대 90초(TTS_WAIT_SECONDS) 기다린다
+*   **응답:**
+    *   성공: WAV 파일 (audio/wav)
+    *   실패: 400 (빈 문장, 학습이 끝난 모델이 없음), 500 (워커 실패), 504 (시간 초과)
 
-**8. 사용자 삭제**
+**9. 번역**
 
-*   **요청 방식:** DELETE
-*   **URL:** `/users/{user_uuid}`
-*   **데이터:** 
-    *   `user_uuid`: 사용자 고유 UUID
-*   **응답:** 
-    *   성공: `{ "message": "사용자 및 파일 삭제 성공" }`
-    *   실패:
-        *   404 에러 (사용자를 찾을 수 없음)
-        *   500 에러 (사용자 삭제 오류)
+*   **요청:** POST `/translations` (JSON)
+    *   `{ "text": "번역할 문장", "target": "en" }` (`target`: 번역할 언어 코드, en·ko)
+*   서버가 Google 번역을 대신 부른다. 번역 키는 서버 .env에만 있다
+*   **응답:**
+    *   성공: `{ "translated_text": "번역된 문장" }`
+    *   실패: 400 (빈 문장), 429 (하루 글자 수 상한 2만 자 초과 또는 요청 수 제한), 502 (Google 응답 오류), 503 (서버에 번역 키 없음)
 
-**참고:**
+**10. 전체 학습 대기열**
 
-*   모델 서버는 별도의 API를 제공하며, 메인 서버는 모델 서버 API와 통신하여 파일 업로드, 모델 생성, TTS 합성 요청을 처리합니다.
-*   API는 개발 중에 변경될 수 있습니다. 최신 API 문서를 참조하세요.
+*   **요청:** GET `/training-queue`
+*   **응답:** `{ "queued": 대기 수, "progress": 학습 중인 수 }`
 
-**이 매뉴얼을 통해 프론트엔드 개발자는 파일 업로드 및 관리 시스템 API를 사용하여 사용자 계정을 생성, 파일을 업로드하고 관리하며, 개인화된 음성 모델을 생성하고 사용할 수 있습니다. **
+**11. 서버 상태**
 
+*   **요청:** GET `/online`
+*   **응답:** `{ "status": "online", "model_server": true }` (Model Server에 연결되지 않으면 `false`)

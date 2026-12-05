@@ -25,6 +25,11 @@ backend/ModelServer/rvc/models/**/*.onnx
 backend/ModelServer/ffmpeg.exe
 backend/ModelServer/ffprobe.exe
 
-# 로컬 설정 (DB·Redis 비밀번호 등)
-backend/MainServer/.env
-backend/ModelServer/.env
+# 비밀 정보: 어느 폴더에 만들어도 올라가지 않게 (DB·Redis 비밀번호, API 키, JWT 비밀값 등)
+.env
+.env.*
+!.env.example
+local.properties
+# 앱 서명 키
+*.jks
+*.keystore
