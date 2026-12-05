@@ -199,9 +199,13 @@ def create_user():
     "/users/{user_uuid}",
     tags=["사용자"],
     summary="사용자 삭제",
-    description="Model Server의 `DELETE /user/{user_uuid}`로 녹음·모델 폴더를 지운 뒤 DB에서 사용자를 지운다.",
+    description="DB에 없는 사용자는 404 (Model Server를 부르지 않는다). 있으면 Model Server의 `DELETE /user/{user_uuid}`로 녹음·모델 폴더를 지운 뒤 DB에서 지운다 (#123).",
 )
 def delete_user(user_uuid: str):
+    # 사용자가 있는지는 DB가 기준이다. Model 폴더는 녹음을 올리기 전이면 없을 수 있다 (#123)
+    if not db_manager.get_user_by_uuid(user_uuid):
+        raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다.")
+
     try:
         response = requests.delete(f"{MODEL_SERVER_API_URL}/user/{user_uuid}", timeout=10)
         response.raise_for_status()
@@ -264,11 +268,13 @@ def get_user_files(user_uuid: str):
     "/users/{user_uuid}/recordings/{filename}",
     tags=["녹음 파일"],
     summary="업로드한 파일 삭제",
-    description="Model Server의 `DELETE /user/{user_uuid}/raw/{filename}`을 부른다.",
+    description="Model Server의 `DELETE /user/{user_uuid}/raw/{filename}`을 부른다. 없는 파일은 404, Model Server 오류는 500 (#123).",
 )
 def delete_file(user_uuid: str, filename: str):
     try:
         response = requests.delete(f"{MODEL_SERVER_API_URL}/user/{user_uuid}/raw/{filename}", timeout=10)
+        if response.status_code == 404:
+            raise HTTPException(status_code=404, detail="파일을 찾을 수 없습니다.")
         response.raise_for_status()
         logging.info(f"파일 삭제 성공: {filename}")
         return {"message": "파일 삭제 성공"}
