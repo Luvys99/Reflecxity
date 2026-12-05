@@ -174,8 +174,8 @@ public class RetrainActivity extends AppCompatActivity {
 
             @Override
             public void onResponse(Call call, Response response) throws IOException {
-                // 서버 요청 성공 시 처리
-                if (response.isSuccessful()) {
+                // 서버 요청 성공 시 처리. 404는 서버에 이미 없는 사용자라 지운 것과 같다 (#123)
+                if (response.isSuccessful() || response.code() == 404) {
                     // 응답 성공
                     runOnUiThread(new Runnable() {
                         @Override
