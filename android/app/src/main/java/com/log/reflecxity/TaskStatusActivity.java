@@ -232,68 +232,15 @@ public class TaskStatusActivity extends AppCompatActivity {
 
     private void startTasks() {
         // UUID와 사용자 생성 상태 확인
+        // UUID는 구글 로그인(WelcomeActivity)에서 받는다 (#119). 없으면 로그인부터
         if (uuid == null || uuid.isEmpty()) {
-            createUser(UserUuid -> {
-            });
+            Intent welcomeIntent = new Intent(this, WelcomeActivity.class);
+            welcomeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(welcomeIntent);
+            finish();
         } else {
             checkIfAllTasksCompleted(uuid);
         }
-    }
-
-    private void createUser(TaskStatusActivity.OnUserCreatedListener listener) {
-        OkHttpClient client = MainApi.newClientBuilder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .writeTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .build();
-
-        Request request = new Request.Builder()
-                .url(MAIN_API_URL + "/users")
-                .post(RequestBody.create("", null)) // 빈 POST 요청
-                .build();
-
-        client.newCall(request).enqueue(new Callback() {
-            @Override
-            public void onFailure(Call call, IOException e) {
-                e.printStackTrace();
-                runOnUiThread(() -> showErrorSnackbar(findViewById(R.id.layout)));
-            }
-
-            @Override
-            public void onResponse(Call call, Response response) throws IOException {
-                if (response.isSuccessful()) {
-                    try (ResponseBody responseBody = response.body()) {
-                        String responseBodyString = responseBody.string();
-                        JSONObject jsonResponse = new JSONObject(responseBodyString);
-                        String userUuid = jsonResponse.getString("uuid");
-
-                        isUserCreated = true;
-
-                        SharedPreferences sharedPreferences = getSharedPreferences("AppPreferences", MODE_PRIVATE);
-                        SharedPreferences.Editor editor = sharedPreferences.edit();
-                        editor.putString("UUID", userUuid);
-                        editor.putBoolean("isUserCreated", isUserCreated);
-                        editor.apply();
-
-                        runOnUiThread(() -> {
-                            userCreationStatus.setText(R.string.step_prepare);
-                            progressBarCreationStatus.setVisibility(View.GONE);
-                            imageViewCreationStatus.setVisibility(View.VISIBLE);
-                            listener.onUserCreated(userUuid);
-                        });
-
-                        checkIfAllTasksCompleted(userUuid);
-
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        runOnUiThread(() -> showErrorSnackbar(findViewById(R.id.layout)));
-                    }
-                } else {
-                    runOnUiThread(() -> showErrorSnackbar(findViewById(R.id.layout)));
-                }
-                response.close();
-            }
-        });
     }
 
     // OkHttp를 사용해 서버에 사용자 삭제 요청을 보내는 메서드
@@ -808,9 +755,6 @@ public class TaskStatusActivity extends AppCompatActivity {
         }
     }
 
-    interface OnUserCreatedListener {
-        void onUserCreated(String userUuid);
-    }
 
     interface OnFilesUploadedListener {
         void onFilesUploaded();

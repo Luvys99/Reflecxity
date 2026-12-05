@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 시작: 처음 쓰는 사람 / 다른 기기에서 옮겨 오는 사람 (#80) -->
+<!-- 시작: 구글 계정으로 로그인 (#80, #119). 같은 계정이면 앱을 다시 깔아도 같은 목소리를 쓴다 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/full"
     android:layout_width="match_parent"
@@ -44,21 +44,10 @@
     </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/newUser"
+        android:id="@+id/googleLogin"
         style="@style/Widget.Reflecxity.Button.Primary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/welcome_start" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/readQR"
-        style="@style/Widget.Reflecxity.Button.Secondary"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="@string/welcome_transfer"
-        app:icon="@drawable/qr_icon_small"
-        app:iconGravity="textStart"
-        app:iconPadding="8dp"
-        xmlns:app="http://schemas.android.com/apk/res-auto" />
 </LinearLayout>

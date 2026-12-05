@@ -97,28 +97,35 @@ public class MainActivity extends AppCompatActivity {
 
         isFirstTts = sharedPreferences.getBoolean("isFirst_tts", true);
 
-        if (isFirstRun && !isUserCreated && !isTermConfirm) {
-            // 앱이 처음 실행된 적이 없고, UUID가 없는 경우 IntroActivity로 이동
+        // 구글 로그인(#119) 뒤에 약관 → 녹음 → 학습 순서로 간다
+        boolean isFilesUploaded = sharedPreferences.getBoolean("isFilesUploaded", false);
+        if (!isUserCreated && isFirstRun) {
+            // 처음 실행: 소개부터
             Intent introIntent = new Intent(MainActivity.this, IntroActivity.class);
             startActivity(introIntent);
             finish();
             Log.d("MainActivity", "Intro 진입");
             return; // finish()는 화면을 닫겠다는 예약일 뿐이라, 여기서 끝내지 않으면 아래에서 레이아웃 없이 툴바를 찾다가 죽는다 (#68)
-        } else if (!isFirstRun && !isUserCreated && !isTermConfirm) {
-            // 앱이 처음 실행된 적이 있고, UUID가 없으면서 약관 컨펌한 경우 WelcomeActivity로 이동
+        } else if (!isUserCreated) {
+            // 로그인 전: 시작(구글 로그인) 화면
             Intent welcomeIntent = new Intent(MainActivity.this, WelcomeActivity.class);
             startActivity(welcomeIntent);
             finish();
             Log.d("MainActivity", "Welcome 진입");
             return;
-        } else if (!isFirstRun && !isUserCreated && isTermConfirm) {
-            // 앱이 처음 실행된 적이 있고, UUID가 없으면서 약관 컨펌 한 경우 DataLearningActivity로 이동
+        } else if (!isTermConfirm) {
+            // 로그인했지만 약관 동의 전
+            startActivity(new Intent(MainActivity.this, TermsActivity.class));
+            finish();
+            return;
+        } else if (!isFilesUploaded) {
+            // 약관 동의 뒤 녹음을 아직 올리지 않음
             Intent dataLearningIntent = new Intent(MainActivity.this, DataLearningActivity.class);
             startActivity(dataLearningIntent);
             finish();
             return;
         } else {
-            // 앱이 처음 실행된 적이 있고, UUID가 존재하는 경우 메인 화면을 보여줍니다
+            // 녹음을 올린 사용자: 메인 화면 (학습 중이면 메인에서 안내한다)
             setContentView(R.layout.activity_main);
             Log.d("MainActivity", "Main 진입");
             registerDoubleBackToExit();

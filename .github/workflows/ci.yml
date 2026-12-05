@@ -133,6 +133,7 @@ jobs:
         run: |
           echo 'mainapi_url="http://10.0.2.2:28300"' > local.properties
           echo 'app_key=""' >> local.properties
+          echo 'google_web_client_id=""' >> local.properties
 
       # 린트는 오류만 실패로 친다 (경고는 통과, #129)
       - run: ./gradlew assembleDebug lintDebug

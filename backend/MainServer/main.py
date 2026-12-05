@@ -3,6 +3,7 @@ import hmac
 import logging
 import os
 import time
+from datetime import datetime
 from typing import Optional
 
 import requests
@@ -11,9 +12,18 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
-from fastapi.security import APIKeyHeader
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
+from auth import (
+    ACCESS_TOKEN_SECONDS,
+    InvalidToken,
+    create_access_token,
+    create_refresh_token,
+    hash_refresh_token,
+    read_access_token,
+    verify_google_id_token,
+)
 from db_manager import DBManager
 from rate_limit import client_ip, count_request
 from train_queue import (
@@ -81,6 +91,28 @@ def check_app_key(app_key: Optional[str] = Depends(app_key_header)):
         raise HTTPException(status_code=401, detail="앱 키가 없거나 다릅니다.")
 
 
+# 출입증 검사 (#119). 앱은 헤더 Authorization: Bearer <access token>으로 보낸다
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def require_login(credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme)) -> str:
+    """로그인한 사용자의 UUID. 출입증이 없거나 위조·만료면 401 → 앱은 /auth/refresh로 다시 받는다"""
+    if not JWT_SECRET:
+        raise HTTPException(status_code=503, detail="로그인 설정이 없습니다.")
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.", headers={"WWW-Authenticate": "Bearer"})
+    try:
+        return read_access_token(credentials.credentials, JWT_SECRET)
+    except InvalidToken:
+        raise HTTPException(status_code=401, detail="다시 로그인해 주세요.", headers={"WWW-Authenticate": "Bearer"})
+
+
+def require_owner(user_uuid: str, login_uuid: str = Depends(require_login)):
+    """주소의 UUID가 출입증 주인과 같아야 한다. 다르면 403 (남의 녹음·목소리를 쓰지 못하게)"""
+    if login_uuid != user_uuid:
+        raise HTTPException(status_code=403, detail="내 정보만 사용할 수 있습니다.")
+
+
 # 공개할 때는 API 목록(Swagger, OpenAPI)을 끈다 (#103). 기본은 켜짐 (개발)
 DOCS_ENABLED = os.environ.get("DOCS_ENABLED", "true").lower() != "false"
 
@@ -125,10 +157,13 @@ GOOGLE_TRANSLATE_API_KEY = os.environ.get("GOOGLE_TRANSLATE_API_KEY")
 GOOGLE_TRANSLATE_URL = "https://translation.googleapis.com/language/translate/v2"
 # 번역 하루 글자 수 상한. 넘으면 429 (#105). 문장 하나가 20~50자라 기본 2만 자면 하루 수백 문장
 TRANSLATE_DAILY_CHAR_LIMIT = int(os.environ.get("TRANSLATE_DAILY_CHAR_LIMIT", 20000))
+# 구글 로그인 (#119). Web 클라이언트 ID는 ID 토큰의 aud와 비교한다. 둘 중 하나라도 없으면 로그인 요청에 503
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
+JWT_SECRET = os.environ.get("JWT_SECRET")
 
 # 요청 수 제한 (#103): 기능 → (횟수, 구간 초). 정상 사용보다 넉넉하게, 반복 낭비는 막게. .env로 횟수를 바꾼다
 RATE_LIMITS = {
-    "create_user": (int(os.environ.get("RATE_LIMIT_CREATE_USER_PER_HOUR", 5)), 3600),  # IP별. 정상은 1번
+    "login": (int(os.environ.get("RATE_LIMIT_LOGIN_PER_HOUR", 10)), 3600),  # IP별. 정상은 앱 설치·재설치 때 1번
     "upload": (int(os.environ.get("RATE_LIMIT_UPLOAD_PER_HOUR", 30)), 3600),  # 사용자별. 정상은 녹음 몇 개
     "training": (int(os.environ.get("RATE_LIMIT_TRAINING_PER_HOUR", 3)), 3600),  # IP별. 한 번에 GPU 몇 분
     "tts": (int(os.environ.get("RATE_LIMIT_TTS_PER_MINUTE", 10)), 60),  # 사용자별. 한 번에 GPU 약 3초
@@ -175,24 +210,64 @@ def read_root():
     return {"message": "파일 업로드 및 관리 시스템 API"}
 
 
-@app.post(
-    "/users",
-    tags=["사용자"],
-    summary="사용자 생성",
-    description="UUID를 발급하고 DB `users` 테이블에 저장한다. 로그인이 없어서 이 UUID가 사용자 신분증 역할을 한다. Model Server는 부르지 않는다.",
-    dependencies=[rate_limit("create_user")],
-)
-def create_user():
-    user_uuid = generate_uuid()
-    db_manager.save_user_metadata(user_uuid)
-    saved_user = db_manager.get_user_by_uuid(user_uuid)
+class GoogleLoginRequest(BaseModel):
+    id_token: str
 
-    if saved_user:
-        logging.info(f"사용자 생성 성공: {user_uuid}")
-        return {"uuid": user_uuid, "message": "사용자 생성 및 저장 성공"}
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+# 출입증(15분)과 교환권(30일)을 새로 발급한다. 교환권은 해시만 DB에 저장한다 (#119)
+def issue_tokens(user_uuid):
+    refresh_token, token_hash, expires_at = create_refresh_token()
+    db_manager.save_refresh_token(user_uuid, token_hash, expires_at)
+    return {
+        "uuid": user_uuid,
+        "access_token": create_access_token(user_uuid, JWT_SECRET),
+        "refresh_token": refresh_token,
+        "expires_in": ACCESS_TOKEN_SECONDS,
+    }
+
+
+@app.post(
+    "/auth/google",
+    tags=["로그인"],
+    summary="구글 로그인",
+    description="앱이 받은 구글 ID 토큰을 확인하고 UUID와 출입증(access token 15분)·교환권(refresh token 30일)을 준다. 처음 보는 구글 계정이면 UUID를 새로 만든다. 확인 실패 401, 서버 설정 없음 503 (#119).",
+    dependencies=[rate_limit("login")],
+)
+# 구글 공개 키를 HTTP로 받아 오므로 async def가 아니라 def (#127)
+def login_with_google(request: GoogleLoginRequest):
+    if not (GOOGLE_CLIENT_ID and JWT_SECRET):
+        raise HTTPException(status_code=503, detail="로그인 설정이 없습니다.")
+    try:
+        google_sub = verify_google_id_token(request.id_token, GOOGLE_CLIENT_ID)
+    except InvalidToken as e:
+        logging.warning(f"구글 로그인 거절: {e}")
+        raise HTTPException(status_code=401, detail="구글 로그인을 확인할 수 없습니다.")
+
+    user = db_manager.get_user_by_google_sub(google_sub)
+    if user:
+        user_uuid = user["uuid"]
     else:
-        logging.error(f"사용자 생성 실패: {user_uuid}")
-        raise HTTPException(status_code=500, detail="사용자 정보 저장 오류")
+        user_uuid = generate_uuid()
+        db_manager.save_user(user_uuid, google_sub)
+        logging.info(f"새 사용자: {user_uuid}")
+    return issue_tokens(user_uuid)
+
+
+@app.post(
+    "/auth/refresh",
+    tags=["로그인"],
+    summary="출입증 다시 받기",
+    description="교환권으로 새 출입증과 새 교환권을 준다. 쓴 교환권은 바로 지워서 다시 쓸 수 없다. 없거나 이미 쓴 교환권, 만료된 교환권은 401 (#119).",
+)
+def refresh_tokens(request: RefreshRequest):
+    token = db_manager.pop_refresh_token(hash_refresh_token(request.refresh_token))
+    if not token or token["expires_at"] <= datetime.now():
+        raise HTTPException(status_code=401, detail="다시 로그인해 주세요.")
+    return issue_tokens(token["user_uuid"])
 
 
 @app.delete(
@@ -200,6 +275,7 @@ def create_user():
     tags=["사용자"],
     summary="사용자 삭제",
     description="DB에 없는 사용자는 404 (Model Server를 부르지 않는다). 있으면 Model Server의 `DELETE /user/{user_uuid}`로 녹음·모델 폴더를 지운 뒤 DB에서 지운다 (#123).",
+    dependencies=[Depends(require_owner)],
 )
 def delete_user(user_uuid: str):
     # 사용자가 있는지는 DB가 기준이다. Model 폴더는 녹음을 올리기 전이면 없을 수 있다 (#123)
@@ -223,7 +299,7 @@ def delete_user(user_uuid: str):
     tags=["녹음 파일"],
     summary="녹음 업로드",
     description="확장자를 검사하고(m4a, ogg, wav만, 그 밖은 400) Model Server의 `POST /user/{user_uuid}/upload`로 그대로 전달한다. 파일은 Model Server 디스크에만 저장되고 DB에는 기록하지 않는다.",
-    dependencies=[rate_limit("upload", by_user=True)],
+    dependencies=[Depends(require_owner), rate_limit("upload", by_user=True)],
 )
 # requests는 기다리는 동안 이벤트 루프를 멈추므로 async def가 아니라 def로 둔다 → FastAPI가 다른 스레드에서 실행한다 (#127)
 def upload_file(user_uuid: str, file: UploadFile = File(...)):
@@ -251,6 +327,7 @@ def upload_file(user_uuid: str, file: UploadFile = File(...)):
     tags=["녹음 파일"],
     summary="업로드한 파일 목록",
     description="Model Server의 `GET /user/{user_uuid}/files` 결과를 그대로 돌려준다.",
+    dependencies=[Depends(require_owner)],
 )
 def get_user_files(user_uuid: str):
     try:
@@ -269,6 +346,7 @@ def get_user_files(user_uuid: str):
     tags=["녹음 파일"],
     summary="업로드한 파일 삭제",
     description="Model Server의 `DELETE /user/{user_uuid}/raw/{filename}`을 부른다. 없는 파일은 404, Model Server 오류는 500 (#123).",
+    dependencies=[Depends(require_owner)],
 )
 def delete_file(user_uuid: str, filename: str):
     try:
@@ -317,7 +395,7 @@ async def read_training_status(user_uuid):
     tags=["학습"],
     summary="학습 요청 (대기열에 추가)",
     description="Redis에 작업 정보(`job:{id}`, queued)를 만들고 `stream:train`에 넣는다. Windows의 학습 워커가 꺼내 학습한다. 같은 사용자의 학습이 대기·진행 중이면 다시 넣지 않는다 (#42). 어느 쪽이든 `GET /users/{user_uuid}/training`과 같은 모양으로 지금 상태를 돌려준다 (#63).",
-    dependencies=[rate_limit("training")],
+    dependencies=[Depends(require_owner), rate_limit("training")],
 )
 async def request_training(user_uuid: str):
     job_id = await enqueue_train_job(redis_client, user_uuid)
@@ -338,6 +416,7 @@ async def request_training(user_uuid: str):
 - `progress`: 학습 중. `position`은 1, `elapsed_seconds`는 워커가 학습을 시작한 뒤 지난 초 (#89)
 - `success`: 학습 끝
 - `fail`: 학습 실패. 워커가 꺼낸 뒤 `MODEL_GENERATION_TIMEOUT`(기본 10분)이 지나도 안 끝나도 실패로 본다 (#42). 이유는 `error`""",
+    dependencies=[Depends(require_owner)],
 )
 async def get_training_status(user_uuid: str):
     return await read_training_status(user_uuid)
@@ -348,7 +427,7 @@ async def get_training_status(user_uuid: str):
     tags=["TTS"],
     summary="TTS (텍스트 → 내 목소리)",
     description="Redis에 TTS 작업(`job:{id}`)을 넣고 `stream:tts`에 번호를 넣는다. Windows의 TTS 워커가 끝 신호(`job:{id}:done`)를 줄 때까지 `BLPOP`으로 기다렸다가(최대 `TTS_WAIT_SECONDS`, 기본 90초) 결과 음성(`job:{id}:result`)을 내려준다. 빈 문장·학습이 끝나지 않은 사용자는 400, 워커 실패는 500, 시간 초과는 504. pitch를 안 보내면 학습 때 잰 자동 피치, 그것도 없으면 `config.ini`의 기본값(3) (워커가 고른다, #59).",
-    dependencies=[rate_limit("tts", by_user=True)],
+    dependencies=[Depends(require_owner), rate_limit("tts", by_user=True)],
 )
 async def synthesize_tts(user_uuid: str, tts_text: str = Form(...), pitch: Optional[int] = Form(None)):
     # 입구 검사: 다시 해도 같은 요청은 큐에 넣지 않는다
@@ -386,7 +465,7 @@ class TranslationRequest(BaseModel):
     tags=["번역"],
     summary="번역 (Google 번역을 대신 호출)",
     description="앱 대신 Google 번역 v2를 부른다. 키는 서버 `.env`의 `GOOGLE_TRANSLATE_API_KEY`에만 있다 (#102). 하루 글자 수 상한(`TRANSLATE_DAILY_CHAR_LIMIT`, 기본 2만 자)을 넘으면 Google을 부르지 않고 429 (#105). 빈 문장 400, 키 없음 503, Google 실패 502.",
-    dependencies=[rate_limit("translation")],
+    dependencies=[Depends(require_login), rate_limit("translation")],
 )
 async def translate(request: TranslationRequest):
     if not request.text.strip():

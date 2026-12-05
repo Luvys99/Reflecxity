@@ -28,7 +28,6 @@ public class SettingsActivity extends AppCompatActivity {
     private static final int MAX_PITCH = 12;
 
     public View buttonRetrain;
-    public View buttonDataTransfer;
     public View deviceErase;
     public View pitchSetting;
     private TextView txtPitchValue;
@@ -43,7 +42,6 @@ public class SettingsActivity extends AppCompatActivity {
         toolbar.setNavigationOnClickListener(v -> finish());
 
         buttonRetrain = findViewById(R.id.button_retrain);
-        buttonDataTransfer = findViewById(R.id.button_data_transfer);
         deviceErase = findViewById(R.id.device_erase);
         pitchSetting = findViewById(R.id.pitch_setting);
         txtPitchValue = findViewById(R.id.txt_pitch_value);
@@ -56,11 +54,6 @@ public class SettingsActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
-        buttonDataTransfer.setOnClickListener(v -> {
-            Intent intent = new Intent(SettingsActivity.this, DataTransferActivity.class);
-            startActivity(intent);
-        });
-
         sharedPreferences = getSharedPreferences("AppPreferences", MODE_PRIVATE);
         String uuid = sharedPreferences.getString("UUID", null);
 
@@ -70,18 +63,12 @@ public class SettingsActivity extends AppCompatActivity {
                 return;
             }
 
-            // 지울지 묻고, 지우면 이 기기의 사용자 정보만 지운 뒤 시작 화면으로 (서버 데이터는 남는다)
+            // 로그아웃할지 묻고, 이 기기의 로그인 정보만 지운 뒤 시작 화면으로 (서버 데이터는 남는다)
             new MaterialAlertDialogBuilder(SettingsActivity.this)
                     .setTitle(R.string.settings_erase_title)
                     .setMessage(R.string.settings_erase_message)
                     .setPositiveButton(R.string.record_delete, (dialog, which) -> {
-                        SharedPreferences.Editor editor = sharedPreferences.edit();
-                        editor.remove("UUID");
-                        editor.remove("isUserCreated");
-                        editor.remove("isFilesUploaded");
-                        editor.remove("isModelRequest");
-                        editor.remove("isModelCreated");
-                        editor.apply();
+                        MainApi.clearLogin(); // 출입증·교환권도 지운다 = 이 기기에서 로그아웃 (#119)
 
                         Intent welcomeIntent = new Intent(SettingsActivity.this, WelcomeActivity.class);
                         startActivity(welcomeIntent);

@@ -37,16 +37,17 @@
     <string name="intro_next">다음</string>
     <string name="intro_start">시작하기</string>
     <string name="welcome_tagline">어디서든 내 목소리로, 외국어로 말해요</string>
-    <string name="welcome_start">시작하기</string>
-    <string name="welcome_transfer">다른 기기에서 옮겨 오기</string>
+    <string name="welcome_start">Google 계정으로 시작하기</string>
+    <string name="welcome_login_failed">구글 로그인을 하지 못했어요. 잠시 뒤 다시 시도해 주세요.</string>
+    <string name="welcome_no_account">이 기기에 구글 계정이 없어요. 설정에서 계정을 추가한 뒤 다시 시도해 주세요.</string>
     <string name="terms_title">시작하기 전에\n꼭 알아 두세요</string>
     <string name="terms_body">내 목소리는 이렇게 쓰이고 보관돼요</string>
     <string name="terms_point1_title">녹음은 목소리 학습에만 써요</string>
     <string name="terms_point1_body">올린 녹음으로 내 목소리 모델을 만들고, 번역한 문장을 그 목소리로 바꿀 때만 써요.</string>
     <string name="terms_point2_title">녹음과 목소리 모델은 서버에 보관돼요</string>
     <string name="terms_point2_body">설정의 \"다시 학습하기\"로 언제든 지울 수 있어요.</string>
-    <string name="terms_point3_title">이름·전화번호는 받지 않아요</string>
-    <string name="terms_point3_body">계정 대신 기기마다 만든 무작위 번호로 내 목소리를 구분해요.</string>
+    <string name="terms_point3_title">이름·이메일은 저장하지 않아요</string>
+    <string name="terms_point3_body">구글 계정의 고유 번호만 저장해서 내 목소리를 구분해요. 이름·이메일·사진은 저장하지 않아요.</string>
     <string name="terms_point4_title">번역은 Google 번역을 써요</string>
     <string name="terms_point4_body">번역할 문장은 Google 번역 서버로 보내져요.</string>
     <string name="terms_full">약관 전문 보기</string>
@@ -105,14 +106,12 @@
     <string name="settings_pitch_auto">자동</string>
     <string name="settings_retrain">다시 학습하기</string>
     <string name="settings_retrain_desc">새로 녹음해서 목소리를 다시 배워요</string>
-    <string name="settings_transfer">다른 기기로 옮기기</string>
-    <string name="settings_transfer_desc">QR 코드로 내 목소리를 새 기기에서 써요</string>
-    <string name="settings_erase">이 기기에서 지우기</string>
-    <string name="settings_erase_desc">서버의 목소리는 남고 이 기기 정보만 지워요</string>
+    <string name="settings_erase">이 기기에서 로그아웃</string>
+    <string name="settings_erase_desc">서버의 목소리는 남아요. 같은 구글 계정으로 다시 로그인하면 돼요</string>
     <string name="settings_terms">약관 보기</string>
     <string name="settings_version">버전 %1$s</string>
-    <string name="settings_erase_title">이 기기에서 지울까요?</string>
-    <string name="settings_erase_message">다른 기기로 옮긴 뒤 이 기기에서만 정보를 지울 때 써요. 서버의 녹음과 목소리 모델은 남아요.\n\n서버에서도 완전히 지우려면 \"다시 학습하기\"를 써 주세요.</string>
+    <string name="settings_erase_title">로그아웃할까요?</string>
+    <string name="settings_erase_message">이 기기에서 로그인 정보를 지워요. 서버의 녹음과 목소리 모델은 남아서, 같은 구글 계정으로 로그인하면 다시 쓸 수 있어요.\n\n서버에서도 완전히 지우려면 \"다시 학습하기\"를 써 주세요.</string>
     <string name="settings_no_user">사용자 정보를 찾을 수 없어요. 문제가 계속되면 앱을 다시 설치해 주세요.</string>
     <string name="pitch_title">목소리 높이</string>
     <string name="pitch_body">학습할 때 내 녹음 높이를 재서, 번역한 말이 내 목소리 높이로 나오게 자동으로 맞췄어요. 어색하면 직접 조절해 보세요.</string>
@@ -132,13 +131,6 @@
     <string name="retrain_wait">학습을 마친 직후 5분 동안은 다시 학습할 수 없어요. %1$d분 %2$02d초 남았어요.</string>
     <string name="retrain_confirm_title">정말 지울까요?</string>
     <string name="retrain_confirm_message">목소리 모델과 녹음을 서버에서 지워요. 되돌릴 수 없어요.</string>
-    <string name="transfer_title">다른 기기로 옮기기</string>
-    <string name="transfer_body">새 기기에서 Reflecxity를 열고 \"다른 기기에서 옮겨 오기\"를 눌러 이 코드를 찍어 주세요.</string>
-    <string name="transfer_warning">두 기기에서 같은 목소리를 함께 쓰다가 한쪽에서 다시 학습하면, 다른 쪽 목소리도 바뀌어요.</string>
-    <string name="transfer_show">QR 코드 보이기</string>
-    <string name="transfer_remaining">%1$d초 동안 쓸 수 있어요</string>
-    <string name="transfer_hidden">버튼을 누르면 QR 코드가 나와요</string>
-    <string name="qrscan_guide">옮겨 올 기기의 QR 코드를 찍어 주세요</string>
 
     <!-- 학습 중 (#93) -->
     <string name="training_title">내 목소리를 배우는 중</string>
