@@ -1,0 +1,10 @@
+# gitleaks(비밀 정보 검사) 설정 (#131). 기본 규칙을 그대로 쓰고 예외만 둔다
+[extend]
+useDefault = true
+
+[allowlist]
+description = "알고 있는 옛 기록"
+# 첫 커밋은 졸업 작품 원본을 수정 없이 가져온 것이다. config.ini에 원래 팀 DB 비밀번호가 들어 있었고,
+# 같은 값이 원본 저장소(Reflecxity/Reflecxity-Back-End-Project)에도 공개돼 있어 이 저장소 기록만 지워도 노출은 그대로다.
+# 지금 코드에서는 #2에서 .env로 옮겼다. 새 커밋은 예외가 아니다
+commits = ["b6eb880a608535da83641ab2cb35fc350ecabb2d"]

@@ -76,7 +76,11 @@ tts.py에서 edge-tts를 직접 부르고 4초를 넘으면 다시 받는다.
 - 템플릿 (`.github/pull_request_template.md`): 변경 내용 → 확인 결과 → 공유 사항 → `Closes #번호`
 - **확인 결과에는 실제로 실행한 것만** 쓴다. 테스트 결과, 요청과 응답, 로그, 스크린샷. 성능 PR은 개선 전후 측정값.
 - PR에는 **이슈 정리 문서**(`docs/issues/<브랜치에서 type을 뺀 이름>.md`)를 같이 넣는다. 양식은 [docs/issues/README.md](issues/README.md). 🔧
-- CI를 통과해야 합칠 수 있다. 🔧
+- CI(`.github/workflows/ci.yml`)를 통과해야 합칠 수 있다. 🔧
+  - `issue note`: 이슈 정리 문서가 있는지
+  - `secrets`: gitleaks로 키·비밀번호처럼 생긴 문자열 검사 (예외는 `.gitleaks.toml`)
+  - `backend`: ruff → Main 테스트 → Model 테스트
+  - `android`: `assembleDebug` + `lintDebug` (린트는 오류만 실패)
 - 병합 방식: **Create a merge commit** (브랜치의 단계별 커밋을 남긴다). 병합한 브랜치는 원격·로컬 모두 지운다.
 - 서버와 앱의 약속 (URL, 응답 키, Redis 키)을 바꾸면 양쪽 코드, 테스트, API 매뉴얼(`backend/MainServer/manual.txt`)을 **같은 PR**에서 바꾼다.
 

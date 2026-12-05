@@ -1,0 +1,138 @@
+# main에 PR을 올리거나 합쳐질 때 검사를 자동으로 돌린다 (#131)
+# main 보호 규칙에서 아래 job 4개(issue note, secrets, backend, android) 통과를 요구한다
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# 같은 PR에 새 커밋을 올리면 이전 검사는 멈추고 새 커밋만 검사한다
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  issue-note:
+    name: issue note
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # PR에 이슈 정리(docs/issues/<브랜치에서 type을 뺀 이름>.md)가 있어야 한다. main에 합쳐질 때는 PR에서 이미 확인했다
+      - name: 이슈 정리 확인
+        if: github.event_name == 'pull_request'
+        run: |
+          note="docs/issues/${GITHUB_HEAD_REF#*/}.md"
+          if [ ! -f "$note" ]; then
+            echo "::error::$note 파일이 없습니다. docs/issues/README.md를 보고 작성하세요 (Claude Code: /issue-note)."
+            exit 1
+          fi
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # gitleaks가 커밋 기록을 검사한다
+
+      # 키·비밀번호처럼 생긴 문자열을 찾는다. 예외는 .gitleaks.toml
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  backend:
+    name: backend
+    # setup-python은 ubuntu-latest(26.04)용 Python 3.9를 주지 않는다 → 3.9가 있는 24.04로 고정
+    runs-on: ubuntu-24.04
+
+    # 테스트가 연결할 DB·Redis. 테스트용 값이라 비밀이 아니다
+    services:
+      db:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root
+          MARIADB_DATABASE: reflecxity
+          MARIADB_USER: ci
+          MARIADB_PASSWORD: ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: ci
+      DB_PASSWORD: ci
+      REDIS_HOST: 127.0.0.1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Mac·Windows 개발 환경과 같은 Python 3.9
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+          cache: pip
+          cache-dependency-path: |
+            backend/MainServer/requirements*.txt
+            backend/ModelServer/requirements-ci.txt
+
+      - name: 설치
+        run: |
+          pip install -r backend/MainServer/requirements.txt -r backend/MainServer/requirements-dev.txt
+          pip install -r backend/ModelServer/requirements-ci.txt --extra-index-url https://download.pytorch.org/whl/cpu
+
+      - name: ruff
+        working-directory: backend
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Main 테스트
+        working-directory: backend/MainServer
+        run: python -m pytest tests
+
+      - name: Model 테스트
+        working-directory: backend/ModelServer
+        run: python -m pytest tests
+
+  android:
+    name: android
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      # Gradle 7.4라 JDK 17
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # local.properties는 git에 없다. 빌드 확인에는 진짜 주소·키가 필요 없어서 가짜 값을 넣는다
+      - name: 가짜 local.properties
+        run: |
+          echo 'mainapi_url="http://10.0.2.2:28300"' > local.properties
+          echo 'app_key=""' >> local.properties
+
+      # 린트는 오류만 실패로 친다 (경고는 통과, #129)
+      - run: ./gradlew assembleDebug lintDebug
