@@ -46,8 +46,8 @@
     <string name="terms_point1_body">올린 녹음으로 내 목소리 모델을 만들고, 번역한 문장을 그 목소리로 바꿀 때만 써요.</string>
     <string name="terms_point2_title">녹음과 목소리 모델은 서버에 보관돼요</string>
     <string name="terms_point2_body">설정의 \"다시 학습하기\"로 언제든 지울 수 있어요.</string>
-    <string name="terms_point3_title">이름·전화번호는 받지 않아요</string>
-    <string name="terms_point3_body">계정 대신 기기마다 만든 무작위 번호로 내 목소리를 구분해요.</string>
+    <string name="terms_point3_title">이름·이메일은 저장하지 않아요</string>
+    <string name="terms_point3_body">구글 계정의 고유 번호만 저장해서 내 목소리를 구분해요. 이름·이메일·사진은 저장하지 않아요.</string>
     <string name="terms_point4_title">번역은 Google 번역을 써요</string>
     <string name="terms_point4_body">번역할 문장은 Google 번역 서버로 보내져요.</string>
     <string name="terms_full">약관 전문 보기</string>
