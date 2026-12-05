@@ -24,13 +24,10 @@ DEFAULT_CPU_CORES = 4
 TRAIN_EPOCHS = 10
 
 
-# 학습 전 준비: 이전 학습의 실패 표시(logs/{uuid}/fail)를 지우고, 녹음 폴더와 녹음 파일 목록을 돌려준다
+# 학습 전 준비: 녹음 폴더와 녹음 파일 목록을 돌려준다
 # 녹음 폴더가 없으면 FileNotFoundError
 def prepare_training(user_uuid):
     dataset_path = os.path.join("user", user_uuid, "raw")
-    fail_file_path = os.path.join(".", "logs", user_uuid, "fail")
-    if os.path.exists(fail_file_path):
-        os.remove(fail_file_path)
     voice_file_names = [
         f for f in os.listdir(dataset_path) if f.endswith(".m4a") or f.endswith(".ogg") or f.endswith(".wav")
     ]
@@ -151,10 +148,6 @@ async def train_voice_model(user_uuid, dataset_path, sample_rate, cpu_cores, voi
     sliced_audio_dir = os.path.join(".", "logs", user_uuid, "sliced_audios_16k")
     sliced_audio_files = os.listdir(sliced_audio_dir)
     if len(sliced_audio_files) <= 10:
-        # 파일이 10개 이하일 경우 500 에러 반환 및 fail 파일 생성
-        fail_file_path = os.path.join(".", "logs", user_uuid, "fail")
-        with open(fail_file_path, "w") as f:
-            f.write("모델 생성 실패: sliced_audios_16k 폴더에 파일이 10개 이하입니다.")
         raise HTTPException(status_code=500, detail="모델 생성 실패: sliced_audios_16k 폴더에 파일이 10개 이하입니다.")
     # --- 4. Train 실행 ---
     train_command = [
