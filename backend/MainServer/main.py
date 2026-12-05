@@ -12,7 +12,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
-from fastapi.security import APIKeyHeader
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from auth import (
@@ -21,6 +21,7 @@ from auth import (
     create_access_token,
     create_refresh_token,
     hash_refresh_token,
+    read_access_token,
     verify_google_id_token,
 )
 from db_manager import DBManager
@@ -88,6 +89,28 @@ app_key_header = APIKeyHeader(name="X-App-Key", auto_error=False)
 def check_app_key(app_key: Optional[str] = Depends(app_key_header)):
     if APP_KEY and not (app_key and hmac.compare_digest(app_key, APP_KEY)):
         raise HTTPException(status_code=401, detail="앱 키가 없거나 다릅니다.")
+
+
+# 출입증 검사 (#119). 앱은 헤더 Authorization: Bearer <access token>으로 보낸다
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def require_login(credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme)) -> str:
+    """로그인한 사용자의 UUID. 출입증이 없거나 위조·만료면 401 → 앱은 /auth/refresh로 다시 받는다"""
+    if not JWT_SECRET:
+        raise HTTPException(status_code=503, detail="로그인 설정이 없습니다.")
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="로그인이 필요합니다.", headers={"WWW-Authenticate": "Bearer"})
+    try:
+        return read_access_token(credentials.credentials, JWT_SECRET)
+    except InvalidToken:
+        raise HTTPException(status_code=401, detail="다시 로그인해 주세요.", headers={"WWW-Authenticate": "Bearer"})
+
+
+def require_owner(user_uuid: str, login_uuid: str = Depends(require_login)):
+    """주소의 UUID가 출입증 주인과 같아야 한다. 다르면 403 (남의 녹음·목소리를 쓰지 못하게)"""
+    if login_uuid != user_uuid:
+        raise HTTPException(status_code=403, detail="내 정보만 사용할 수 있습니다.")
 
 
 # 공개할 때는 API 목록(Swagger, OpenAPI)을 끈다 (#103). 기본은 켜짐 (개발)
@@ -252,6 +275,7 @@ def refresh_tokens(request: RefreshRequest):
     tags=["사용자"],
     summary="사용자 삭제",
     description="DB에 없는 사용자는 404 (Model Server를 부르지 않는다). 있으면 Model Server의 `DELETE /user/{user_uuid}`로 녹음·모델 폴더를 지운 뒤 DB에서 지운다 (#123).",
+    dependencies=[Depends(require_owner)],
 )
 def delete_user(user_uuid: str):
     # 사용자가 있는지는 DB가 기준이다. Model 폴더는 녹음을 올리기 전이면 없을 수 있다 (#123)
@@ -275,7 +299,7 @@ def delete_user(user_uuid: str):
     tags=["녹음 파일"],
     summary="녹음 업로드",
     description="확장자를 검사하고(m4a, ogg, wav만, 그 밖은 400) Model Server의 `POST /user/{user_uuid}/upload`로 그대로 전달한다. 파일은 Model Server 디스크에만 저장되고 DB에는 기록하지 않는다.",
-    dependencies=[rate_limit("upload", by_user=True)],
+    dependencies=[Depends(require_owner), rate_limit("upload", by_user=True)],
 )
 # requests는 기다리는 동안 이벤트 루프를 멈추므로 async def가 아니라 def로 둔다 → FastAPI가 다른 스레드에서 실행한다 (#127)
 def upload_file(user_uuid: str, file: UploadFile = File(...)):
@@ -303,6 +327,7 @@ def upload_file(user_uuid: str, file: UploadFile = File(...)):
     tags=["녹음 파일"],
     summary="업로드한 파일 목록",
     description="Model Server의 `GET /user/{user_uuid}/files` 결과를 그대로 돌려준다.",
+    dependencies=[Depends(require_owner)],
 )
 def get_user_files(user_uuid: str):
     try:
@@ -321,6 +346,7 @@ def get_user_files(user_uuid: str):
     tags=["녹음 파일"],
     summary="업로드한 파일 삭제",
     description="Model Server의 `DELETE /user/{user_uuid}/raw/{filename}`을 부른다. 없는 파일은 404, Model Server 오류는 500 (#123).",
+    dependencies=[Depends(require_owner)],
 )
 def delete_file(user_uuid: str, filename: str):
     try:
@@ -369,7 +395,7 @@ async def read_training_status(user_uuid):
     tags=["학습"],
     summary="학습 요청 (대기열에 추가)",
     description="Redis에 작업 정보(`job:{id}`, queued)를 만들고 `stream:train`에 넣는다. Windows의 학습 워커가 꺼내 학습한다. 같은 사용자의 학습이 대기·진행 중이면 다시 넣지 않는다 (#42). 어느 쪽이든 `GET /users/{user_uuid}/training`과 같은 모양으로 지금 상태를 돌려준다 (#63).",
-    dependencies=[rate_limit("training")],
+    dependencies=[Depends(require_owner), rate_limit("training")],
 )
 async def request_training(user_uuid: str):
     job_id = await enqueue_train_job(redis_client, user_uuid)
@@ -390,6 +416,7 @@ async def request_training(user_uuid: str):
 - `progress`: 학습 중. `position`은 1, `elapsed_seconds`는 워커가 학습을 시작한 뒤 지난 초 (#89)
 - `success`: 학습 끝
 - `fail`: 학습 실패. 워커가 꺼낸 뒤 `MODEL_GENERATION_TIMEOUT`(기본 10분)이 지나도 안 끝나도 실패로 본다 (#42). 이유는 `error`""",
+    dependencies=[Depends(require_owner)],
 )
 async def get_training_status(user_uuid: str):
     return await read_training_status(user_uuid)
@@ -400,7 +427,7 @@ async def get_training_status(user_uuid: str):
     tags=["TTS"],
     summary="TTS (텍스트 → 내 목소리)",
     description="Redis에 TTS 작업(`job:{id}`)을 넣고 `stream:tts`에 번호를 넣는다. Windows의 TTS 워커가 끝 신호(`job:{id}:done`)를 줄 때까지 `BLPOP`으로 기다렸다가(최대 `TTS_WAIT_SECONDS`, 기본 90초) 결과 음성(`job:{id}:result`)을 내려준다. 빈 문장·학습이 끝나지 않은 사용자는 400, 워커 실패는 500, 시간 초과는 504. pitch를 안 보내면 학습 때 잰 자동 피치, 그것도 없으면 `config.ini`의 기본값(3) (워커가 고른다, #59).",
-    dependencies=[rate_limit("tts", by_user=True)],
+    dependencies=[Depends(require_owner), rate_limit("tts", by_user=True)],
 )
 async def synthesize_tts(user_uuid: str, tts_text: str = Form(...), pitch: Optional[int] = Form(None)):
     # 입구 검사: 다시 해도 같은 요청은 큐에 넣지 않는다
@@ -438,7 +465,7 @@ class TranslationRequest(BaseModel):
     tags=["번역"],
     summary="번역 (Google 번역을 대신 호출)",
     description="앱 대신 Google 번역 v2를 부른다. 키는 서버 `.env`의 `GOOGLE_TRANSLATE_API_KEY`에만 있다 (#102). 하루 글자 수 상한(`TRANSLATE_DAILY_CHAR_LIMIT`, 기본 2만 자)을 넘으면 Google을 부르지 않고 429 (#105). 빈 문장 400, 키 없음 503, Google 실패 502.",
-    dependencies=[rate_limit("translation")],
+    dependencies=[Depends(require_login), rate_limit("translation")],
 )
 async def translate(request: TranslationRequest):
     if not request.text.strip():

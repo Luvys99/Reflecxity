@@ -30,5 +30,9 @@ def test_redis(monkeypatch):
 def api(test_redis, monkeypatch):
     # .env에 APP_KEY가 있어도 테스트에서는 앱 키 검사를 끈다 (#115). 검사를 시험하는 테스트는 직접 켠다
     monkeypatch.setattr(main, "APP_KEY", None)
+    # 출입증 검사도 기본으로 건너뛴다 (#119). 각 테스트는 원래 확인하던 동작에 집중하고, 출입증은 test_login_guard_api.py가 확인한다
+    main.app.dependency_overrides[main.require_login] = lambda: "test-login-user"
+    main.app.dependency_overrides[main.require_owner] = lambda: None
     with TestClient(main.app) as client:  # with 안에서 startup이 돌아 Redis에 연결한다
         yield client
+    main.app.dependency_overrides.clear()

@@ -49,6 +49,15 @@ def create_access_token(user_uuid, jwt_secret):
     return jwt.encode(payload, jwt_secret, algorithm=JWT_ALGORITHM)
 
 
+def read_access_token(access_token, jwt_secret):
+    """출입증을 확인하고 주인 UUID를 돌려준다. 위조·만료면 InvalidToken"""
+    try:
+        claims = jwt.decode(access_token, jwt_secret, algorithms=[JWT_ALGORITHM], options={"require": ["sub", "exp"]})
+    except jwt.InvalidTokenError as e:
+        raise InvalidToken(f"출입증 확인 실패: {e}") from e
+    return claims["sub"]
+
+
 def create_refresh_token():
     """교환권 원본, DB에 저장할 해시, 만료 시각을 돌려준다. 원본은 앱에만 준다"""
     refresh_token = secrets.token_urlsafe(32)
