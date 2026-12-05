@@ -45,7 +45,8 @@ jobs:
 
   backend:
     name: backend
-    runs-on: ubuntu-latest
+    # setup-python은 ubuntu-latest(26.04)용 Python 3.9를 주지 않는다 → 3.9가 있는 24.04로 고정
+    runs-on: ubuntu-24.04
 
     # 테스트가 연결할 DB·Redis. 테스트용 값이라 비밀이 아니다
     services:
