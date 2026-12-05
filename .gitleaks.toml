@@ -3,8 +3,11 @@
 useDefault = true
 
 [allowlist]
-description = "알고 있는 옛 기록"
+description = "알고 있는 옛 기록과 테스트용 가짜 값"
 # 첫 커밋은 졸업 작품 원본을 수정 없이 가져온 것이다. config.ini에 원래 팀 DB 비밀번호가 들어 있었고,
 # 같은 값이 원본 저장소(Reflecxity/Reflecxity-Back-End-Project)에도 공개돼 있어 이 저장소 기록만 지워도 노출은 그대로다.
 # 지금 코드에서는 #2에서 .env로 옮겼다. 새 커밋은 예외가 아니다
 commits = ["b6eb880a608535da83641ab2cb35fc350ecabb2d"]
+# 테스트에서 출입증(JWT)을 만들 때 쓰는 가짜 비밀값 (#119). 진짜 JWT_SECRET은 .env에만 있다
+# 폴더(tests/) 전체를 빼면 진짜 키도 못 잡으므로 이 문자열 하나만 예외로 둔다
+regexes = ["test-jwt-secret-that-is-long-enough-for-hs256"]
