@@ -19,6 +19,7 @@ import android.widget.*;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognizerIntent;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
@@ -120,6 +121,7 @@ public class MainActivity extends AppCompatActivity {
             // 앱이 처음 실행된 적이 있고, UUID가 존재하는 경우 메인 화면을 보여줍니다
             setContentView(R.layout.activity_main);
             Log.d("MainActivity", "Main 진입");
+            registerDoubleBackToExit();
         }
 
         // Toolbar 설정
@@ -647,19 +649,25 @@ private void translateText(String originalText) {
     }
 
     private boolean backPressedOnce = false;
-    @Override
-    public void onBackPressed() {
-        // 뒤로가기 버튼을 두번 누르면 앱 종료
-        if (backPressedOnce) {
-            finishAffinity(); // 모든 Activity를 종료하여 앱을 완전히 종료
-            return;
-        }
 
-        this.backPressedOnce = true;
-        Snackbar.make(findViewById(R.id.full), "뒤로 가기 버튼을 한 번 더 누르면 앱이 종료됩니다.", Snackbar.LENGTH_SHORT).show();
+    // 뒤로 가기를 2초 안에 두 번 누르면 앱 종료 (#129)
+    // onBackPressed를 덮어쓰는 옛 방식은 super를 부르지 않으면 린트 오류라서 androidx의 OnBackPressedCallback으로 받는다
+    private void registerDoubleBackToExit() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (backPressedOnce) {
+                    finishAffinity(); // 모든 Activity를 종료하여 앱을 완전히 종료
+                    return;
+                }
 
-        // 2초 후에 backPressedOnce를 false로 설정하여 다시 누를 수 있도록 함
-        new android.os.Handler().postDelayed(() -> backPressedOnce = false, 2000);
+                backPressedOnce = true;
+                Snackbar.make(findViewById(R.id.full), "뒤로 가기 버튼을 한 번 더 누르면 앱이 종료됩니다.", Snackbar.LENGTH_SHORT).show();
+
+                // 2초 후에 backPressedOnce를 false로 설정하여 다시 누를 수 있도록 함
+                new android.os.Handler().postDelayed(() -> backPressedOnce = false, 2000);
+            }
+        });
     }
 
     @Override
