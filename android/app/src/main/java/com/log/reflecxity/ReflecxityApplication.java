@@ -11,5 +11,6 @@ public class ReflecxityApplication extends Application {
     public void onCreate() {
         super.onCreate();
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+        MainApi.init(this); // 서버 요청에 출입증을 붙이려면 저장소(SharedPreferences)를 읽어야 한다 (#119)
     }
 }
