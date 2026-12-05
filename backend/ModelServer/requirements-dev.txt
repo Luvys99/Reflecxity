@@ -1,4 +1,5 @@
-# 테스트 실행용 (pytest tests, #17)
+# 테스트 실행용 (pytest tests, #17). httpx는 FastAPI TestClient용 (#123)
 pytest==8.4.2
+httpx==0.28.1
 # 코드 검사·모양 맞추기 (ruff check . / ruff format ., backend 폴더에서, #125)
 ruff==0.17.6

@@ -29,10 +29,10 @@
 **2. 사용자 삭제**
 
 *   **요청:** DELETE `/users/{user_uuid}`
-*   Model Server의 녹음·모델 폴더를 지운 뒤 DB에서 사용자를 지운다
+*   DB에 있는 사용자면 Model Server의 녹음·모델 폴더를 지운 뒤 DB에서 지운다 (녹음을 올리기 전이라 폴더가 없어도 성공)
 *   **응답:**
-    *   성공: `{ "message": "사용자 삭제 성공" }` (없는 사용자도 성공으로 답한다)
-    *   실패: 500 (Model Server 연결·삭제 오류)
+    *   성공: `{ "message": "사용자 삭제 성공" }`
+    *   실패: 404 (DB에 없는 사용자. Model Server는 부르지 않는다), 500 (Model Server 연결·삭제 오류)
 
 **3. 녹음 업로드**
 
@@ -54,7 +54,7 @@
 *   **요청:** DELETE `/users/{user_uuid}/recordings/{filename}`
 *   **응답:**
     *   성공: `{ "message": "파일 삭제 성공" }`
-    *   실패: 500 (없는 파일도 500. Model Server의 404를 그대로 넘기지 않는다)
+    *   실패: 404 (없는 파일), 500 (Model Server 연결·삭제 오류)
 
 **6. 학습 요청**
 

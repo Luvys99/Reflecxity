@@ -63,16 +63,13 @@ def get_user_files(user_uuid: str):
     description="`user/{user_uuid}/raw/{filename}`을 지운다.",
 )
 def delete_file(user_uuid: str, filename: str):
-    try:
-        file_path = os.path.join(".", "user", user_uuid, "raw", filename)
-        if os.path.exists(file_path):
-            os.remove(file_path)
-            return {"message": "파일 삭제 성공"}
-        else:
-            raise HTTPException(status_code=404, detail="파일을 찾을 수 없음")
+    file_path = os.path.join(".", "user", user_uuid, "raw", filename)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="파일을 찾을 수 없음")
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"파일 삭제 중 오류 발생: {e}")
+    # 지우다 생긴 오류는 잡지 않는다 → FastAPI가 500으로 답한다 (#123)
+    os.remove(file_path)
+    return {"message": "파일 삭제 성공"}
 
 
 # 사용자 삭제 기능 추가 (폴더 존재 여부 판단 개선)
