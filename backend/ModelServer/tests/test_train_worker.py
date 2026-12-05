@@ -130,7 +130,9 @@ def test_꺼냈지만_못_끝낸_작업을_새_작업보다_먼저_한다(test_r
     fake_training_results(monkeypatch, None, None)
     first = enqueue_train_job(test_redis, "first")
     # 워커가 first를 꺼낸 뒤 학습 중에 꺼졌다 (XACK 없이 PEL에 남음)
-    test_redis.xreadgroup(train_worker.TRAIN_WORKER_GROUP, train_job_worker.worker_name, {train_worker.TRAIN_STREAM: ">"}, count=1)
+    test_redis.xreadgroup(
+        train_worker.TRAIN_WORKER_GROUP, train_job_worker.worker_name, {train_worker.TRAIN_STREAM: ">"}, count=1
+    )
     second = enqueue_train_job(test_redis, "second")
 
     train_job_worker.process_next_job()
@@ -165,7 +167,9 @@ def test_다른_번호의_워커는_남이_못_끝낸_작업을_가져가지_않
     calls = fake_training_results(monkeypatch, None)
     working = enqueue_train_job(test_redis, "working")
     # 1번 워커가 꺼내 학습 중이다 (XACK 전이라 1번의 PEL에 있음)
-    test_redis.xreadgroup(train_worker.TRAIN_WORKER_GROUP, train_job_worker.worker_name, {train_worker.TRAIN_STREAM: ">"}, count=1)
+    test_redis.xreadgroup(
+        train_worker.TRAIN_WORKER_GROUP, train_job_worker.worker_name, {train_worker.TRAIN_STREAM: ">"}, count=1
+    )
     second_worker = train_worker.create_train_worker(test_redis, 2)
     second_worker.wait_for_job_ms = 100
 
@@ -186,7 +190,9 @@ def test_죽은_워커의_작업은_기준_시간이_지나면_다른_워커가_
     # 1번 워커가 꺼낸 뒤 죽었다 (다시 켜지지 않음). 기준 시간을 0.2초로 줄여 확인한다 (실제는 2분, #48)
     fake_training_results(monkeypatch, None)
     job = enqueue_train_job(test_redis)
-    test_redis.xreadgroup(train_worker.TRAIN_WORKER_GROUP, train_job_worker.worker_name, {train_worker.TRAIN_STREAM: ">"}, count=1)
+    test_redis.xreadgroup(
+        train_worker.TRAIN_WORKER_GROUP, train_job_worker.worker_name, {train_worker.TRAIN_STREAM: ">"}, count=1
+    )
     test_redis.hincrby(job, "attempts", 1)  # 죽은 워커가 1번째 시도를 시작했었다
     second_worker = train_worker.create_train_worker(test_redis, 2)
     second_worker.wait_for_job_ms = 100
@@ -204,7 +210,9 @@ def test_죽은_워커의_작업은_기준_시간이_지나면_다른_워커가_
 def test_기준_시간이_안_지난_작업은_가져가지_않는다(test_redis, train_job_worker, monkeypatch):
     calls = fake_training_results(monkeypatch, None)
     job = enqueue_train_job(test_redis)
-    test_redis.xreadgroup(train_worker.TRAIN_WORKER_GROUP, train_job_worker.worker_name, {train_worker.TRAIN_STREAM: ">"}, count=1)
+    test_redis.xreadgroup(
+        train_worker.TRAIN_WORKER_GROUP, train_job_worker.worker_name, {train_worker.TRAIN_STREAM: ">"}, count=1
+    )
     second_worker = train_worker.create_train_worker(test_redis, 2)
     second_worker.wait_for_job_ms = 100
 

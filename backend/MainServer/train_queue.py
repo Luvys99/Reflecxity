@@ -59,13 +59,16 @@ async def enqueue_train_job(redis_client, user_uuid):
         return None
 
     job_id = str(uuid.uuid4())
-    await redis_client.hset(job_key(job_id), mapping={
-        "type": "train",
-        "user": user_uuid,
-        "status": "queued",
-        "attempts": 0,
-        "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-    })
+    await redis_client.hset(
+        job_key(job_id),
+        mapping={
+            "type": "train",
+            "user": user_uuid,
+            "status": "queued",
+            "attempts": 0,
+            "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        },
+    )
     message_id = await redis_client.xadd(TRAIN_STREAM, {"job_id": job_id})
     await redis_client.hset(job_key(job_id), "message_id", message_id)  # 대기 순서와 시간 초과를 계산할 때 쓴다
     await redis_client.set(user_train_key(user_uuid), job_id)
@@ -87,7 +90,9 @@ async def count_jobs_ahead(redis_client, job):
 async def measure_working_ms(redis_client, job):
     # 워커가 이 작업을 꺼낸 뒤 지난 시간(ms). Redis가 직접 센다 (두 컴퓨터의 시계 차이와 상관없음)
     # 재시도로 다시 꺼내면 0부터 다시 센다. 꺼낸 워커가 없으면 None
-    pending = await redis_client.xpending_range(TRAIN_STREAM, TRAIN_WORKER_GROUP, job["message_id"], job["message_id"], 1)
+    pending = await redis_client.xpending_range(
+        TRAIN_STREAM, TRAIN_WORKER_GROUP, job["message_id"], job["message_id"], 1
+    )
     return pending[0]["time_since_delivered"] if pending else None
 
 

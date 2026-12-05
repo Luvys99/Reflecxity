@@ -68,32 +68,21 @@ def read_trained_epochs(pth_file_name):
 # 학습 결과 폴더 logs/{uuid}에서 모델 파일(.pth)과 인덱스(added_*.index) 경로를 찾는다. 없으면 FileNotFoundError
 # 다시 학습하면 이전 모델 파일(예: 2 epoch)이 남아 있으므로 가장 많이 학습한 파일을 쓴다 (#65)
 def find_model_files(user_uuid):
-    model_dir = os.path.join(
-        ".", "logs", user_uuid
-    )  # os.path.join 사용
+    model_dir = os.path.join(".", "logs", user_uuid)  # os.path.join 사용
 
     pth_files = [
-        f for f in os.listdir(model_dir) if f.endswith(".pth") and user_uuid in f  
-    
+        f for f in os.listdir(model_dir) if f.endswith(".pth") and user_uuid in f
     ]  # user_uuid가 포함된 파일만 추가
 
-    index_files = [
-        f
-        for f in os.listdir(model_dir)
-        if f.startswith("added_") and f.endswith(".index")
-    ]
+    index_files = [f for f in os.listdir(model_dir) if f.startswith("added_") and f.endswith(".index")]
 
     if not pth_files:
         raise FileNotFoundError(f"No .pth file found in {model_dir}")
     if not index_files:
-        raise FileNotFoundError(
-            f"No 'added_*.index' file found in {model_dir}"
-        )
+        raise FileNotFoundError(f"No 'added_*.index' file found in {model_dir}")
 
     pth_path = os.path.join(model_dir, max(pth_files, key=read_trained_epochs))
-    index_path = os.path.join(
-        model_dir, index_files[0]
-    )  # os.path.join 사용
+    index_path = os.path.join(model_dir, index_files[0])  # os.path.join 사용
     return pth_path, index_path
 
 
@@ -113,7 +102,9 @@ def create_machine_voice(user_uuid, tts_text, output_path):
             return attempt
         except Exception as e:  # 시간 초과, NoAudioReceived, 네트워크 에러 모두 다시 받으면 될 수 있다
             last_error = e
-            print(f"[Model {user_uuid}] 기계 음성 받기 실패 ({attempt}/{len(waits)}): {type(e).__name__} {e}", flush=True)
+            print(
+                f"[Model {user_uuid}] 기계 음성 받기 실패 ({attempt}/{len(waits)}): {type(e).__name__} {e}", flush=True
+            )
     raise RuntimeError(f"기계 음성 받기 실패 ({len(waits)}번): {type(last_error).__name__} {last_error}")
 
 
@@ -123,7 +114,9 @@ def create_machine_voice(user_uuid, tts_text, output_path):
 # VoiceConverter·HuBERT는 처음 부를 때 한 번 불러오고, 이후 요청은 다시 쓴다 (내 모델 .pth는 요청마다 읽음)
 # 결과 파일이 없으면 RuntimeError (convert_audio는 에러를 출력만 하고 넘어가서, 결과 파일로 성공을 판단한다)
 def convert_text_to_voice(user_uuid, tts_text, pitch, pth_path, index_path, output_path):
-    from rvc_cli import import_voice_converter  # torch와 rvc-cli 전체를 불러와 무겁다. 테스트에서는 불리지 않게 여기서 import
+    from rvc_cli import (
+        import_voice_converter,  # torch와 rvc-cli 전체를 불러와 무겁다. 테스트에서는 불리지 않게 여기서 import
+    )
 
     os.makedirs(os.path.join(".", "temptts"), exist_ok=True)
     # 기계 음성 임시 파일은 요청마다 다른 이름으로 (#18)
@@ -146,8 +139,11 @@ def convert_text_to_voice(user_uuid, tts_text, pitch, pth_path, index_path, outp
             os.remove(temp_tts_path)
     t_end = time.perf_counter()
     # 구간별 시간 (#15와 같은 이름으로 남겨 전후를 비교한다)
-    print(f"[Model {user_uuid}] [TTS 시간] edge-tts {t_machine_voice - t_start:.2f}s ({attempt}번째), "
-          f"convert_audio {t_end - t_machine_voice:.2f}s, 전체 {t_end - t_start:.2f}s", flush=True)
+    print(
+        f"[Model {user_uuid}] [TTS 시간] edge-tts {t_machine_voice - t_start:.2f}s ({attempt}번째), "
+        f"convert_audio {t_end - t_machine_voice:.2f}s, 전체 {t_end - t_start:.2f}s",
+        flush=True,
+    )
 
     if not os.path.exists(output_path):
         raise RuntimeError("TTS wav 파일을 찾을 수 없습니다.")

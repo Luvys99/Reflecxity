@@ -1,18 +1,20 @@
 import os
 import shutil
 
-from fastapi import FastAPI, HTTPException, File, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
 
 app = FastAPI()
+
 
 @app.get(
     "/online",
     tags=["상태"],
     summary="서버 상태 확인",
-    description="서버가 떠 있으면 `{\"status\": \"online\"}`.",
+    description='서버가 떠 있으면 `{"status": "online"}`.',
 )
 async def check_online():
     return {"status": "online"}
+
 
 # 파일 저장 기능 추가
 @app.post(
@@ -35,6 +37,7 @@ async def upload_file(user_uuid: str, file: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"파일 저장 중 오류 발생: {e}")
 
+
 # 파일 검색 기능 추가
 @app.get(
     "/user/{user_uuid}/files",
@@ -45,12 +48,11 @@ async def upload_file(user_uuid: str, file: UploadFile = File(...)):
 def get_user_files(user_uuid: str):
     try:
         user_folder = os.path.join(".", "user", user_uuid, "raw")
-        files = [
-            f for f in os.listdir(user_folder) if os.path.isfile(os.path.join(user_folder, f))
-        ]
+        files = [f for f in os.listdir(user_folder) if os.path.isfile(os.path.join(user_folder, f))]
         return {"files": files}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"파일 목록 조회 중 오류 발생: {e}")
+
 
 # 파일 삭제 기능 추가
 @app.delete(
@@ -70,6 +72,7 @@ async def delete_file(user_uuid: str, filename: str):
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"파일 삭제 중 오류 발생: {e}")
+
 
 # 사용자 삭제 기능 추가 (폴더 존재 여부 판단 개선)
 @app.delete(

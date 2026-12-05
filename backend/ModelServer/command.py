@@ -3,6 +3,7 @@ import asyncio
 
 # 모델 명령어 실행 함수 (비동기 처리)
 
+
 async def run_command(command, user_uuid, step_name):
     process = None
     try:
@@ -35,9 +36,7 @@ async def run_command(command, user_uuid, step_name):
         await stderr_task
 
         if process.returncode != 0:
-            raise RuntimeError(
-                f"{step_name} 단계 실행 중 오류 발생: 프로세스 종료 코드 {process.returncode}"
-            )
+            raise RuntimeError(f"{step_name} 단계 실행 중 오류 발생: 프로세스 종료 코드 {process.returncode}")
 
         print(f"[Model {user_uuid}] {step_name} 단계 완료")
 
