@@ -3,6 +3,7 @@ import hmac
 import logging
 import os
 import time
+from datetime import datetime
 from typing import Optional
 
 import requests
@@ -14,6 +15,14 @@ from fastapi.responses import Response
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 
+from auth import (
+    ACCESS_TOKEN_SECONDS,
+    InvalidToken,
+    create_access_token,
+    create_refresh_token,
+    hash_refresh_token,
+    verify_google_id_token,
+)
 from db_manager import DBManager
 from rate_limit import client_ip, count_request
 from train_queue import (
@@ -125,10 +134,13 @@ GOOGLE_TRANSLATE_API_KEY = os.environ.get("GOOGLE_TRANSLATE_API_KEY")
 GOOGLE_TRANSLATE_URL = "https://translation.googleapis.com/language/translate/v2"
 # 번역 하루 글자 수 상한. 넘으면 429 (#105). 문장 하나가 20~50자라 기본 2만 자면 하루 수백 문장
 TRANSLATE_DAILY_CHAR_LIMIT = int(os.environ.get("TRANSLATE_DAILY_CHAR_LIMIT", 20000))
+# 구글 로그인 (#119). Web 클라이언트 ID는 ID 토큰의 aud와 비교한다. 둘 중 하나라도 없으면 로그인 요청에 503
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
+JWT_SECRET = os.environ.get("JWT_SECRET")
 
 # 요청 수 제한 (#103): 기능 → (횟수, 구간 초). 정상 사용보다 넉넉하게, 반복 낭비는 막게. .env로 횟수를 바꾼다
 RATE_LIMITS = {
-    "create_user": (int(os.environ.get("RATE_LIMIT_CREATE_USER_PER_HOUR", 5)), 3600),  # IP별. 정상은 1번
+    "login": (int(os.environ.get("RATE_LIMIT_LOGIN_PER_HOUR", 10)), 3600),  # IP별. 정상은 앱 설치·재설치 때 1번
     "upload": (int(os.environ.get("RATE_LIMIT_UPLOAD_PER_HOUR", 30)), 3600),  # 사용자별. 정상은 녹음 몇 개
     "training": (int(os.environ.get("RATE_LIMIT_TRAINING_PER_HOUR", 3)), 3600),  # IP별. 한 번에 GPU 몇 분
     "tts": (int(os.environ.get("RATE_LIMIT_TTS_PER_MINUTE", 10)), 60),  # 사용자별. 한 번에 GPU 약 3초
@@ -175,24 +187,64 @@ def read_root():
     return {"message": "파일 업로드 및 관리 시스템 API"}
 
 
-@app.post(
-    "/users",
-    tags=["사용자"],
-    summary="사용자 생성",
-    description="UUID를 발급하고 DB `users` 테이블에 저장한다. 로그인이 없어서 이 UUID가 사용자 신분증 역할을 한다. Model Server는 부르지 않는다.",
-    dependencies=[rate_limit("create_user")],
-)
-def create_user():
-    user_uuid = generate_uuid()
-    db_manager.save_user_metadata(user_uuid)
-    saved_user = db_manager.get_user_by_uuid(user_uuid)
+class GoogleLoginRequest(BaseModel):
+    id_token: str
 
-    if saved_user:
-        logging.info(f"사용자 생성 성공: {user_uuid}")
-        return {"uuid": user_uuid, "message": "사용자 생성 및 저장 성공"}
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+# 출입증(15분)과 교환권(30일)을 새로 발급한다. 교환권은 해시만 DB에 저장한다 (#119)
+def issue_tokens(user_uuid):
+    refresh_token, token_hash, expires_at = create_refresh_token()
+    db_manager.save_refresh_token(user_uuid, token_hash, expires_at)
+    return {
+        "uuid": user_uuid,
+        "access_token": create_access_token(user_uuid, JWT_SECRET),
+        "refresh_token": refresh_token,
+        "expires_in": ACCESS_TOKEN_SECONDS,
+    }
+
+
+@app.post(
+    "/auth/google",
+    tags=["로그인"],
+    summary="구글 로그인",
+    description="앱이 받은 구글 ID 토큰을 확인하고 UUID와 출입증(access token 15분)·교환권(refresh token 30일)을 준다. 처음 보는 구글 계정이면 UUID를 새로 만든다. 확인 실패 401, 서버 설정 없음 503 (#119).",
+    dependencies=[rate_limit("login")],
+)
+# 구글 공개 키를 HTTP로 받아 오므로 async def가 아니라 def (#127)
+def login_with_google(request: GoogleLoginRequest):
+    if not (GOOGLE_CLIENT_ID and JWT_SECRET):
+        raise HTTPException(status_code=503, detail="로그인 설정이 없습니다.")
+    try:
+        google_sub = verify_google_id_token(request.id_token, GOOGLE_CLIENT_ID)
+    except InvalidToken as e:
+        logging.warning(f"구글 로그인 거절: {e}")
+        raise HTTPException(status_code=401, detail="구글 로그인을 확인할 수 없습니다.")
+
+    user = db_manager.get_user_by_google_sub(google_sub)
+    if user:
+        user_uuid = user["uuid"]
     else:
-        logging.error(f"사용자 생성 실패: {user_uuid}")
-        raise HTTPException(status_code=500, detail="사용자 정보 저장 오류")
+        user_uuid = generate_uuid()
+        db_manager.save_user(user_uuid, google_sub)
+        logging.info(f"새 사용자: {user_uuid}")
+    return issue_tokens(user_uuid)
+
+
+@app.post(
+    "/auth/refresh",
+    tags=["로그인"],
+    summary="출입증 다시 받기",
+    description="교환권으로 새 출입증과 새 교환권을 준다. 쓴 교환권은 바로 지워서 다시 쓸 수 없다. 없거나 이미 쓴 교환권, 만료된 교환권은 401 (#119).",
+)
+def refresh_tokens(request: RefreshRequest):
+    token = db_manager.pop_refresh_token(hash_refresh_token(request.refresh_token))
+    if not token or token["expires_at"] <= datetime.now():
+        raise HTTPException(status_code=401, detail="다시 로그인해 주세요.")
+    return issue_tokens(token["user_uuid"])
 
 
 @app.delete(
