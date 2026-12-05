@@ -1,0 +1,15 @@
+# CI에서 Model 테스트만 돌릴 때 설치하는 목록 (#131)
+# requirements.txt 전체(rvc-cli 학습·GPU용)는 무겁고 Linux CPU에서 설치가 안 되는 것도 있어서, 테스트가 import하는 것만 같은 버전으로 둔다
+# torch는 CPU 전용(--extra-index-url https://download.pytorch.org/whl/cpu)으로 받는다. 테스트는 GPU를 쓰지 않는다
+torch==2.3.1
+numpy==1.23.5
+scipy==1.11.1
+librosa==0.9.2
+soundfile==0.12.1
+fastapi==0.112.0
+python-multipart==0.0.20
+edge-tts==7.3.1
+redis==7.0.1
+python-dotenv==1.2.1
+pytest==8.4.2
+ruff==0.17.6
