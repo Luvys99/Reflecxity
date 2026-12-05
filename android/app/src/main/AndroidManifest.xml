@@ -84,7 +84,6 @@
                 android:value="" />
         </activity>
 
-        <service android:name=".BackgroundService" />
     </application>
 
 </manifest>
