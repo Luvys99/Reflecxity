@@ -118,6 +118,8 @@ DEFAULT_PITCH = int(config.get("TTS", "default_pitch"))
 MODEL_GENERATION_TIMEOUT_SECONDS = int(os.environ.get("MODEL_GENERATION_TIMEOUT", 600))
 # TTS 결과를 기다리는 최대 시간 (초). 워커 시도 3번 × 약 15~20초에 여유를 둔 값 (#38)
 TTS_WAIT_SECONDS = int(os.environ.get("TTS_WAIT_SECONDS", 90))
+# 녹음 업로드를 Model Server에 넘길 때 기다리는 최대 시간 (초). 10분 녹음(m4a 약 10MB)을 Tailscale로 보내도 넉넉한 값 (#127)
+MODEL_UPLOAD_TIMEOUT_SECONDS = 60
 # Google 번역 키. 앱(APK)에 넣으면 누구나 꺼내 쓸 수 있어서 서버에만 둔다 (#102). 없으면 번역 요청에 503
 GOOGLE_TRANSLATE_API_KEY = os.environ.get("GOOGLE_TRANSLATE_API_KEY")
 GOOGLE_TRANSLATE_URL = "https://translation.googleapis.com/language/translate/v2"
@@ -219,14 +221,17 @@ def delete_user(user_uuid: str):
     description="확장자를 검사하고(m4a, ogg, wav만, 그 밖은 400) Model Server의 `POST /user/{user_uuid}/upload`로 그대로 전달한다. 파일은 Model Server 디스크에만 저장되고 DB에는 기록하지 않는다.",
     dependencies=[rate_limit("upload", by_user=True)],
 )
-async def upload_file(user_uuid: str, file: UploadFile = File(...)):
+# requests는 기다리는 동안 이벤트 루프를 멈추므로 async def가 아니라 def로 둔다 → FastAPI가 다른 스레드에서 실행한다 (#127)
+def upload_file(user_uuid: str, file: UploadFile = File(...)):
     if not is_allowed_file(file.filename, ALLOWED_EXTENSIONS):
         logging.warning(f"허용되지 않은 파일 형식: {file.filename}")
         raise HTTPException(status_code=400, detail="허용되지 않은 파일 형식")
 
     try:
         response = requests.post(
-            f"{MODEL_SERVER_API_URL}/user/{user_uuid}/upload", files={"file": (file.filename, file.file, "audio/ogg")}
+            f"{MODEL_SERVER_API_URL}/user/{user_uuid}/upload",
+            files={"file": (file.filename, file.file, "audio/ogg")},
+            timeout=MODEL_UPLOAD_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
         logging.info(f"파일 업로드 성공: {file.filename}")
@@ -261,7 +266,7 @@ def get_user_files(user_uuid: str):
     summary="업로드한 파일 삭제",
     description="Model Server의 `DELETE /user/{user_uuid}/raw/{filename}`을 부른다.",
 )
-async def delete_file(user_uuid: str, filename: str):
+def delete_file(user_uuid: str, filename: str):
     try:
         response = requests.delete(f"{MODEL_SERVER_API_URL}/user/{user_uuid}/raw/{filename}", timeout=10)
         response.raise_for_status()
@@ -428,7 +433,7 @@ async def get_queue_status():
     summary="서버 상태 확인 (Model Server 포함)",
     description="Model Server의 `GET /online`까지 불러서 `model_server`에 연결 여부를 돌려준다.",
 )
-async def check_online():
+def check_online():
     logging.info("서버 온라인 상태 확인 요청")
     try:
         # 모델 서버 확인

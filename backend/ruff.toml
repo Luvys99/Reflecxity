@@ -14,6 +14,6 @@ extend-exclude = [
 ]
 
 [lint]
-# 확실한 실수(E4 E7 E9 F) + import 정리(I)만 켠다
+# 확실한 실수(E4 E7 E9 F) + import 정리(I) + async 안에서 서버를 멈추는 호출(ASYNC, #127)만 켠다
 # ruff 0.17의 기본 규칙 묶음은 수백 개라 쓰지 않고 직접 고른다. 필요해지면 하나씩 추가한다
-select = ["E4", "E7", "E9", "F", "I"]
+select = ["E4", "E7", "E9", "F", "I", "ASYNC"]

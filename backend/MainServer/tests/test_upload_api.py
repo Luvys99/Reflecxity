@@ -19,7 +19,7 @@ def sent_files(monkeypatch):
     # Model 서버로 보낸 파일 이름을 모은다
     sent_file_names = []
 
-    def fake_post(url, files):
+    def fake_post(url, files, timeout):
         sent_file_names.append(files["file"][0])
         return FakeModelServerResponse()
 

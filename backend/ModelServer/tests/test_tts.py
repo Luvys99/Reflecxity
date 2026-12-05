@@ -5,6 +5,7 @@ import asyncio
 import os
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
@@ -55,8 +56,8 @@ def machine_voice(monkeypatch):
             raise result
         if result is not None:
             await asyncio.sleep(result)
-        with open(output_path, "w") as f:
-            f.write("machine-voice")
+        # 진짜 save_machine_voice처럼 기다리는 동안 이벤트 루프를 막지 않게 파일 쓰기를 다른 스레드에 맡긴다 (#127)
+        await asyncio.to_thread(Path(output_path).write_text, "machine-voice")
 
     monkeypatch.setattr(tts, "save_machine_voice", fake_save_machine_voice)
     monkeypatch.setattr(tts, "EDGE_TTS_TIMEOUT_SECONDS", 0.2)

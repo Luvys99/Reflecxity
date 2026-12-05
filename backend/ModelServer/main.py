@@ -23,7 +23,8 @@ async def check_online():
     summary="녹음 업로드",
     description="`user/{user_uuid}/raw/`에 그대로 저장한다.",
 )
-async def upload_file(user_uuid: str, file: UploadFile = File(...)):
+# 파일 쓰기·확인은 기다리는 작업이라 async def가 아니라 def로 둔다 → FastAPI가 다른 스레드에서 실행한다 (#127)
+def upload_file(user_uuid: str, file: UploadFile = File(...)):
     try:
         # 파일 저장 (user_uuid 폴더에 저장)
         user_folder = os.path.join(".", "user", user_uuid, "raw")
@@ -61,7 +62,7 @@ def get_user_files(user_uuid: str):
     summary="업로드한 파일 삭제",
     description="`user/{user_uuid}/raw/{filename}`을 지운다.",
 )
-async def delete_file(user_uuid: str, filename: str):
+def delete_file(user_uuid: str, filename: str):
     try:
         file_path = os.path.join(".", "user", user_uuid, "raw", filename)
         if os.path.exists(file_path):
