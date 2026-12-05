@@ -8,3 +8,7 @@ requests
 
 # 학습 작업 큐 (train_queue.py, #42)
 redis==7.0.1
+
+# 구글 로그인 (#119): 앱이 보낸 구글 ID 토큰 확인(google-auth), 우리 서버 출입증 JWT 만들기·검사(PyJWT)
+google-auth==2.50.0
+PyJWT==2.15.1
