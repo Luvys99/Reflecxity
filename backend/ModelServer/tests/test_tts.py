@@ -149,7 +149,9 @@ def make_model_files(tmp_path, monkeypatch, file_names):
 
 
 def test_다시_학습해_모델_파일이_여러_개면_가장_많이_학습한_파일을_쓴다(tmp_path, monkeypatch):
-    make_model_files(tmp_path, monkeypatch, ["user1_2e_18s.pth", "user1_10e_90s.pth", "D_2333333.pth", "added_user1_v2.index"])
+    make_model_files(
+        tmp_path, monkeypatch, ["user1_2e_18s.pth", "user1_10e_90s.pth", "D_2333333.pth", "added_user1_v2.index"]
+    )
 
     pth_path, index_path = tts.find_model_files("user1")
 

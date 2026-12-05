@@ -28,6 +28,7 @@
   자동 차단할 방법을 먼저 제안해 주세요.
 
 ## 명령어
+- 코드 검사 (커밋 전, `backend` 폴더에서): `MainServer/.venv/bin/ruff check --fix .` → `MainServer/.venv/bin/ruff format .` (규칙은 `backend/ruff.toml`, 원래 모델 코드는 검사 안 함)
 - Android 빌드: `cd android && JAVA_HOME=~/Library/Java/JavaVirtualMachines/ms-17.0.20.1/Contents/Home ./gradlew assembleDebug` (Gradle 7.4라 JDK 17, `android/local.properties` 필요)
 - 테스트 (Mac Redis가 켜져 있어야 함, 테스트용 DB 15번만 씀)
   - Main: `cd backend/MainServer && .venv/bin/python -m pytest tests` (앱이 받는 업로드·학습·TTS API 응답)

@@ -1,38 +1,45 @@
+import configparser
+import hmac
 import logging
 import os
-import configparser
-from typing import List, Optional
 import time
-import hmac
-from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Request, Depends
-from fastapi.security import APIKeyHeader
-from fastapi.responses import Response
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from typing import Optional
+
 import requests
 from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+from fastapi.security import APIKeyHeader
+from pydantic import BaseModel
 
 from db_manager import DBManager
-from utils import is_allowed_file, generate_uuid
-from train_queue import (
-    connect_redis, create_group_if_missing, enqueue_train_job, find_train_job,
-    count_jobs_ahead, measure_working_ms, count_train_jobs_by_status,
-)
-from tts_queue import enqueue_tts_job, wait_for_tts_result
-from translation_limit import reserve_translation_chars, release_translation_chars
 from rate_limit import client_ip, count_request
+from train_queue import (
+    connect_redis,
+    count_jobs_ahead,
+    count_train_jobs_by_status,
+    create_group_if_missing,
+    enqueue_train_job,
+    find_train_job,
+    measure_working_ms,
+)
+from translation_limit import release_translation_chars, reserve_translation_chars
+from tts_queue import enqueue_tts_job, wait_for_tts_result
+from utils import generate_uuid, is_allowed_file
 
 # 로그 설정: 시간과 함께 출력
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 # 설정 파일 불러오기
 config = configparser.ConfigParser()
-config.read('config.ini')
+config.read("config.ini")
 
 # 컴퓨터마다 다른 값(DB 계정, Model Server 주소)은 환경 변수로 받는다
 # .env 파일이 있으면 그 값을 환경 변수로 읽는다 (.env는 git에 올리지 않음, 예시는 .env.example)
 load_dotenv()
+
 
 def get_setting(env_name, section, key):
     """환경 변수가 있으면 그 값을, 없으면 config.ini 값을 쓴다"""
@@ -41,16 +48,17 @@ def get_setting(env_name, section, key):
         raise RuntimeError(f"설정 {env_name}이(가) 없습니다. .env 또는 환경 변수에 넣어 주세요 (.env.example 참고)")
     return value
 
+
 # DB 정보
 DB_CONFIG = {
-    "host": get_setting('DB_HOST', 'DATABASE', 'host'),
-    "user": get_setting('DB_USER', 'DATABASE', 'user'),
-    "password": get_setting('DB_PASSWORD', 'DATABASE', 'password'),
-    "database": get_setting('DB_NAME', 'DATABASE', 'database'),
+    "host": get_setting("DB_HOST", "DATABASE", "host"),
+    "user": get_setting("DB_USER", "DATABASE", "user"),
+    "password": get_setting("DB_PASSWORD", "DATABASE", "password"),
+    "database": get_setting("DB_NAME", "DATABASE", "database"),
 }
 
 # Model Server 주소 (.env 값이 있으면 config.ini 값을 덮어쓴다)
-config['MODEL_SERVER']['api_url'] = get_setting('MODEL_SERVER_URL', 'MODEL_SERVER', 'api_url')
+config["MODEL_SERVER"]["api_url"] = get_setting("MODEL_SERVER_URL", "MODEL_SERVER", "api_url")
 
 # 녹음으로 받는 형식. 학습(ModelServer training.prepare_training)이 녹음으로 읽는 형식과 같게 둔다 (#60)
 ALLOWED_EXTENSIONS = {"m4a", "ogg", "wav"}
@@ -85,6 +93,7 @@ app = FastAPI(
     dependencies=[Depends(check_app_key)],
 )
 
+
 @app.on_event("startup")
 async def connect_redis_queues():
     global redis_client, redis_binary_client
@@ -92,7 +101,8 @@ async def connect_redis_queues():
     redis_binary_client = connect_redis(decode_responses=False)
     await create_group_if_missing(redis_client)
 
-origins = config.get('CORS', 'origins').split(',')
+
+origins = config.get("CORS", "origins").split(",")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -101,8 +111,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MODEL_SERVER_API_URL = config.get('MODEL_SERVER', 'api_url')
-DEFAULT_PITCH = int(config.get('TTS', 'default_pitch'))
+MODEL_SERVER_API_URL = config.get("MODEL_SERVER", "api_url")
+DEFAULT_PITCH = int(config.get("TTS", "default_pitch"))
 # 학습 시간 초과 (초). 워커가 작업을 꺼낸 뒤 이 시간이 지나도 안 끝나면 실패로 응답한다 (워커가 죽고 다시 안 켜진 경우)
 # 기본 10분: 10분 녹음 학습이 약 4분 10초, 재시도 1번까지 하면 약 8~9분 (Windows RTX 3060). 원래 값은 6시간이었다 (#11, #42)
 MODEL_GENERATION_TIMEOUT_SECONDS = int(os.environ.get("MODEL_GENERATION_TIMEOUT", 600))
@@ -126,14 +136,21 @@ RATE_LIMITS = {
 
 def rate_limit(name, by_user=False):
     """기능별 요청 수 제한. by_user면 주소의 user_uuid, 아니면 IP로 센다. 넘으면 429 + Retry-After"""
+
     async def check(request: Request):
         limit, window_seconds = RATE_LIMITS[name]
         who = request.path_params["user_uuid"] if by_user else client_ip(request)
         retry_after = await count_request(redis_client, name, who, limit, window_seconds)
         if retry_after is not None:
             logging.warning(f"요청 수 제한: {name} {who}")
-            raise HTTPException(status_code=429, detail="요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요.", headers={"Retry-After": str(retry_after)})
+            raise HTTPException(
+                status_code=429,
+                detail="요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
     return Depends(check)
+
 
 # 요청별 로깅 미들웨어
 @app.middleware("http")
@@ -155,6 +172,7 @@ async def log_requests(request: Request, call_next):
 def read_root():
     return {"message": "파일 업로드 및 관리 시스템 API"}
 
+
 @app.post(
     "/users",
     tags=["사용자"],
@@ -166,13 +184,14 @@ def create_user():
     user_uuid = generate_uuid()
     db_manager.save_user_metadata(user_uuid)
     saved_user = db_manager.get_user_by_uuid(user_uuid)
-    
+
     if saved_user:
         logging.info(f"사용자 생성 성공: {user_uuid}")
         return {"uuid": user_uuid, "message": "사용자 생성 및 저장 성공"}
     else:
         logging.error(f"사용자 생성 실패: {user_uuid}")
         raise HTTPException(status_code=500, detail="사용자 정보 저장 오류")
+
 
 @app.delete(
     "/users/{user_uuid}",
@@ -192,6 +211,7 @@ def delete_user(user_uuid: str):
         logging.error(f"사용자 삭제 중 오류 발생: {e}")
         raise HTTPException(status_code=500, detail=f"사용자 삭제 중 오류 발생: {e}")
 
+
 @app.post(
     "/users/{user_uuid}/recordings",
     tags=["녹음 파일"],
@@ -206,8 +226,7 @@ async def upload_file(user_uuid: str, file: UploadFile = File(...)):
 
     try:
         response = requests.post(
-            f"{MODEL_SERVER_API_URL}/user/{user_uuid}/upload", 
-            files={"file": (file.filename, file.file, "audio/ogg")} 
+            f"{MODEL_SERVER_API_URL}/user/{user_uuid}/upload", files={"file": (file.filename, file.file, "audio/ogg")}
         )
         response.raise_for_status()
         logging.info(f"파일 업로드 성공: {file.filename}")
@@ -341,7 +360,9 @@ async def synthesize_tts(user_uuid: str, tts_text: str = Form(...), pitch: Optio
         raise HTTPException(status_code=500, detail=f"TTS 실패: {error}")
 
     logging.info(f"TTS 생성 성공: {user_uuid} (작업 {job_id})")
-    return Response(content=audio, media_type="audio/wav", headers={"Content-Disposition": f"attachment; filename={user_uuid}.wav"})
+    return Response(
+        content=audio, media_type="audio/wav", headers={"Content-Disposition": f"attachment; filename={user_uuid}.wav"}
+    )
 
 
 class TranslationRequest(BaseModel):
@@ -399,6 +420,7 @@ async def get_queue_status():
     logging.info(f"대기열 크기: {counts['queued']}, 진행 중: {counts['progress']}")
     return {"queued": counts["queued"], "progress": counts["progress"]}
 
+
 # 서버 온라인 상태 확인 엔드포인트
 @app.get(
     "/online",
@@ -420,7 +442,9 @@ async def check_online():
         return {"status": "online", "model_server": False}
         # 모델 서버 연결 오류인 경우 모델 서버 상태를 False로 반환
 
+
 if __name__ == "__main__":
     import uvicorn
+
     logging.info("서버 시작")
     uvicorn.run(app, host="0.0.0.0", port=28300)

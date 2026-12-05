@@ -29,7 +29,12 @@ def connect_redis():
 def read_worker_number():
     # 실행할 때 --number로 워커 번호를 받는다 (없으면 1). 한 컴퓨터에 같은 종류의 워커를 여러 개 켤 때 쓴다 (#51)
     parser = argparse.ArgumentParser()
-    parser.add_argument("--number", type=int, default=1, help="이 컴퓨터에서 이 워커의 번호. 다시 켤 때 같은 번호를 쓰면 못 끝낸 작업을 이어받는다")
+    parser.add_argument(
+        "--number",
+        type=int,
+        default=1,
+        help="이 컴퓨터에서 이 워커의 번호. 다시 켤 때 같은 번호를 쓰면 못 끝낸 작업을 이어받는다",
+    )
     return parser.parse_args().number
 
 
@@ -38,13 +43,23 @@ def format_now():
 
 
 class JobWorker:
-    def __init__(self, redis_client, stream, group, max_attempts, run_job, worker_number=1, wait_for_job_ms=5_000,
-                 reclaim_idle_ms=None, heartbeat_seconds=None):
+    def __init__(
+        self,
+        redis_client,
+        stream,
+        group,
+        max_attempts,
+        run_job,
+        worker_number=1,
+        wait_for_job_ms=5_000,
+        reclaim_idle_ms=None,
+        heartbeat_seconds=None,
+    ):
         self.redis_client = redis_client
-        self.stream = stream                    # 할 일 목록 (한 줄에 job_id 하나)
-        self.group = group                      # 그룹으로 읽어야 Redis가 "누가 꺼냈고 아직 안 끝냈는지"(PEL)를 기억한다
-        self.max_attempts = max_attempts        # 처음 1번 + 재시도 횟수
-        self.run_job = run_job                  # 작업 한 건을 실제로 하는 함수. 작업 정보(dict)를 받고, 결과(bytes)가 있으면 돌려준다
+        self.stream = stream  # 할 일 목록 (한 줄에 job_id 하나)
+        self.group = group  # 그룹으로 읽어야 Redis가 "누가 꺼냈고 아직 안 끝냈는지"(PEL)를 기억한다
+        self.max_attempts = max_attempts  # 처음 1번 + 재시도 횟수
+        self.run_job = run_job  # 작업 한 건을 실제로 하는 함수. 작업 정보(dict)를 받고, 결과(bytes)가 있으면 돌려준다
         self.wait_for_job_ms = wait_for_job_ms  # 새 작업을 기다리는 시간. 끝나면 다시 기다린다 (Ctrl + C가 바로 먹게)
         # 워커 이름 = 컴퓨터 이름-번호. Redis는 이 이름으로 "누가 꺼냈고 아직 안 끝냈는지"(PEL)를 기억한다
         # 한 컴퓨터의 워커끼리 이름이 같으면 서로의 PEL을 자기 것으로 꺼내 같은 작업을 두 번 한다 (#51)
@@ -110,7 +125,9 @@ class JobWorker:
             return
 
         # 2) 작업 실행
-        self.redis_client.hset(job_key, mapping={"status": "progress", "worker": self.worker_name, "started_at": format_now()})
+        self.redis_client.hset(
+            job_key, mapping={"status": "progress", "worker": self.worker_name, "started_at": format_now()}
+        )
         print(f"[{self.worker_name}] {job_key} 시작 ({attempts}번째 시도)")
         try:
             result = self.run_job_with_heartbeat(message_id, job)
@@ -143,14 +160,18 @@ class JobWorker:
         # 2) 죽은 워커가 쥐고 있던 작업 (reclaim_idle_ms 넘게 소식 없음 → 내 것으로 가져온다, #48)
         #    시도 횟수는 process_job에서 1 늘어난다
         if self.reclaim_idle_ms is not None:
-            _, claimed, _ = self.redis_client.xautoclaim(self.stream, self.group, self.worker_name, self.reclaim_idle_ms, "0-0", count=1)
+            _, claimed, _ = self.redis_client.xautoclaim(
+                self.stream, self.group, self.worker_name, self.reclaim_idle_ms, "0-0", count=1
+            )
             if claimed:
                 print(f"[{self.worker_name}] 멈춘 작업 되찾음: {claimed[0][0]}")
                 self.process_messages(claimed)
                 return
 
         # 3) 없으면 새 작업을 기다린다 (">" = 아직 아무에게도 안 준 것)
-        result = self.redis_client.xreadgroup(self.group, self.worker_name, {self.stream: ">"}, count=1, block=self.wait_for_job_ms)
+        result = self.redis_client.xreadgroup(
+            self.group, self.worker_name, {self.stream: ">"}, count=1, block=self.wait_for_job_ms
+        )
         for _, messages in result:
             self.process_messages(messages)
 

@@ -26,7 +26,6 @@ MAX_ATTEMPTS = 3  # 처음 1번 + 재시도 2번 (edge-tts가 가끔 일시적�
 RECLAIM_IDLE_MS = 60_000
 
 
-
 # 피치 고르기 (#59): 요청에 pitch가 있으면 그 값 → 학습 때 잰 자동 피치(auto_pitch.txt) → Main 기본값(default_pitch)
 # 고를 값이 하나도 없으면 None
 def choose_pitch(job):
@@ -66,8 +65,15 @@ def run_tts_job(job):
 
 
 def create_tts_worker(redis_client, worker_number=1):
-    return JobWorker(redis_client, TTS_STREAM, TTS_WORKER_GROUP, MAX_ATTEMPTS, run_tts_job, worker_number,
-                     reclaim_idle_ms=RECLAIM_IDLE_MS)
+    return JobWorker(
+        redis_client,
+        TTS_STREAM,
+        TTS_WORKER_GROUP,
+        MAX_ATTEMPTS,
+        run_tts_job,
+        worker_number,
+        reclaim_idle_ms=RECLAIM_IDLE_MS,
+    )
 
 
 if __name__ == "__main__":

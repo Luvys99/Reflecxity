@@ -73,10 +73,13 @@ def test_키가_없으면_503(api, google, monkeypatch):
     assert google["calls"] == []
 
 
-@pytest.mark.parametrize("fake_response", [
-    FakeGoogleResponse(status_code=403),  # 키가 틀렸거나 막힘
-    FakeGoogleResponse(body={"error": "unexpected"}),  # 모양이 다른 응답
-])
+@pytest.mark.parametrize(
+    "fake_response",
+    [
+        FakeGoogleResponse(status_code=403),  # 키가 틀렸거나 막힘
+        FakeGoogleResponse(body={"error": "unexpected"}),  # 모양이 다른 응답
+    ],
+)
 def test_Google이_실패하면_502이고_키를_돌려주지_않는다(api, google, fake_response):
     google["state"]["response"] = fake_response
 

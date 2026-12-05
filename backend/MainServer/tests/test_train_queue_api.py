@@ -18,7 +18,9 @@ def get_training(api, user_uuid):
 
 def fake_worker_takes_next_job(test_redis):
     # 학습 워커가 하는 일 흉내: 목록에서 하나 꺼내고 상태를 progress로
-    result = test_redis.xreadgroup(train_queue.TRAIN_WORKER_GROUP, "test-worker", {train_queue.TRAIN_STREAM: ">"}, count=1)
+    result = test_redis.xreadgroup(
+        train_queue.TRAIN_WORKER_GROUP, "test-worker", {train_queue.TRAIN_STREAM: ">"}, count=1
+    )
     job_id = result[0][1][0][1]["job_id"]
     test_redis.hset(train_queue.job_key(job_id), "status", "progress")
     return job_id

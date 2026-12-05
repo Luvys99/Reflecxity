@@ -28,7 +28,9 @@ def start_fake_tts_worker(test_redis, final_status, audio=FAKE_AUDIO, leave_resu
     taken = {}
 
     def work():
-        result = test_redis.xreadgroup(TTS_WORKER_GROUP, "test-worker", {tts_queue.TTS_STREAM: ">"}, count=1, block=5000)
+        result = test_redis.xreadgroup(
+            TTS_WORKER_GROUP, "test-worker", {tts_queue.TTS_STREAM: ">"}, count=1, block=5000
+        )
         job_id = result[0][1][0][1]["job_id"]
         taken.update(test_redis.hgetall(f"job:{job_id}"), job_id=job_id)
         if final_status == "success" or leave_result_on_fail:
