@@ -32,7 +32,7 @@ def model_delete(monkeypatch):
 @pytest.fixture
 def saved_user_uuid():
     user_uuid = f"test-{uuid.uuid4()}"
-    main.db_manager.save_user_metadata(user_uuid)
+    main.db_manager.save_user(user_uuid, f"test-sub-{uuid.uuid4()}")
     yield user_uuid
     main.db_manager.delete_user_metadata(user_uuid)
 

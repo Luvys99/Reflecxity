@@ -23,11 +23,18 @@ class DBManager:
             conn.commit()
         print("테이블 생성 완료")
 
-    def save_user_metadata(self, user_uuid: str):
+    # 구글 계정 하나에 UUID 하나 (#119)
+    def save_user(self, user_uuid: str, google_sub: str):
         with self.connect() as conn:
             cursor = conn.cursor()
-            cursor.execute("INSERT INTO users (uuid) VALUES (%s)", (user_uuid,))
+            cursor.execute("INSERT INTO users (uuid, google_sub) VALUES (%s, %s)", (user_uuid, google_sub))
             conn.commit()
+
+    def get_user_by_google_sub(self, google_sub: str) -> dict:
+        with self.connect() as conn:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT * FROM users WHERE google_sub = %s", (google_sub,))
+            return cursor.fetchone() or {}
 
     def get_user_by_uuid(self, user_uuid: str) -> dict:
         with self.connect() as conn:
@@ -41,3 +48,28 @@ class DBManager:
             cursor.execute("DELETE FROM users WHERE uuid = %s", (user_uuid,))
             conn.commit()
             print(f"사용자({user_uuid})의 메타데이터가 삭제되었습니다.")
+
+    # 리프레시 토큰은 원본 대신 해시만 저장한다 (#119). DB가 새도 토큰을 그대로 쓸 수 없다
+    def save_refresh_token(self, user_uuid: str, token_hash: str, expires_at):
+        with self.connect() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT INTO refresh_tokens (user_uuid, token_hash, expires_at) VALUES (%s, %s, %s)",
+                (user_uuid, token_hash, expires_at),
+            )
+            conn.commit()
+
+    # 찾자마자 지운다 → 같은 토큰을 두 번 쓸 수 없다 (쓸 때마다 새것으로 교체)
+    # FOR UPDATE: 같은 토큰으로 요청 두 개가 동시에 와도 하나만 찾는다
+    def pop_refresh_token(self, token_hash: str) -> dict:
+        with self.connect() as conn:
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute(
+                "SELECT user_uuid, expires_at FROM refresh_tokens WHERE token_hash = %s FOR UPDATE",
+                (token_hash,),
+            )
+            token = cursor.fetchone()
+            if token:
+                cursor.execute("DELETE FROM refresh_tokens WHERE token_hash = %s", (token_hash,))
+            conn.commit()
+            return token or {}
