@@ -1,0 +1,19 @@
+# Main·Model 서버 코드 검사 (#125). 실행: backend 폴더에서 ruff check . / ruff format .
+target-version = "py39"
+line-length = 120
+src = ["MainServer", "ModelServer"]
+
+# 원래 모델 코드(rvc-cli)는 고치지 않으므로 검사하지 않는다
+extend-exclude = [
+    "ModelServer/rvc",
+    "ModelServer/rvc_cli.py",
+    "ModelServer/uvr",
+    "ModelServer/uvr_cli.py",
+    "ModelServer/docs",
+    "ModelServer/assets",
+]
+
+[lint]
+# 확실한 실수(E4 E7 E9 F) + import 정리(I)만 켠다
+# ruff 0.17의 기본 규칙 묶음은 수백 개라 쓰지 않고 직접 고른다. 필요해지면 하나씩 추가한다
+select = ["E4", "E7", "E9", "F", "I"]

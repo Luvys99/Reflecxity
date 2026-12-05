@@ -1,2 +1,4 @@
 # 테스트 실행용 (pytest tests, #17)
 pytest==8.4.2
+# 코드 검사·모양 맞추기 (ruff check . / ruff format ., backend 폴더에서, #125)
+ruff==0.17.6
