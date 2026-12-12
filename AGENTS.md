@@ -49,8 +49,9 @@
   - `reference_clip.py`(참고 토막 고르는 규칙, #138, numpy만): 말소리 구간 자르기 → 5~10초 후보 → 소리 크기 거르기 → 점수 줄 세우기, `user/{uuid}/reference/reference.json` 읽기·쓰기. 점수를 내는 모델(DNSMOS·ERes2NetV2·Whisper)은 `scripts/gpt_sovits/pick_reference.py`가 GPT-SoVITS Python(3.12, `GPT_SOVITS_DIR`)으로 돌고, 학습 워커가 `training.make_reference_clips`로 부른다
   - `auto_pitch.py`(자동 피치, #59): 학습 끝에 녹음 높이(F0)를 재서 `logs/{uuid}/auto_pitch.txt`에 저장, TTS 워커가 읽는다. 기준값은 `tts.TTS_VOICE_F0_HZ`(기계 음성을 바꾸면 실제 변환으로 다시 맞춘다)
   - `job_worker.py`(워커 공통: Redis 스트림에서 꺼내기, `job:{id}` 기록, 재시도. 다시 해도 같은 실패는 `JobFailed`). 워커 이름은 `컴퓨터이름-번호`(`--number`, 기본 1). 한 컴퓨터에 같은 종류의 워커를 여러 개 켤 때는 번호를 다르게, 다시 켤 때는 같은 번호로 (#51)
-  - `train_worker.py`(학습 워커, 서버와 별개 프로세스. 학습 한 건만 하고 나머지는 `job_worker.py`, 학습 파이프라인은 `training.py`를 같이 씀)
-  - `tts_worker.py`(TTS 워커, `stream:tts`. TTS 한 건만 하고 나머지는 `job_worker.py`, TTS는 `tts.py`를 같이 씀). 변환은 새 프로세스 없이 워커 안에서 `rvc_cli.run_tts_script`를 부른다(`tts.convert_text_to_voice`, #49). 워커는 켜질 때 작업을 받기 전에 `tts.prepare_voice_converter()`로 VoiceConverter·HuBERT를 미리 올린다(#54). 피치는 요청 값 → 자동 피치 → `default_pitch` 순서(`choose_pitch`, #59)
+  - `train_worker.py`(학습 워커, 서버와 별개 프로세스. 학습 한 건만 하고 나머지는 `job_worker.py`. #139부터 학습 = 참고 토막 고르기 `training.make_reference_clips`)
+  - `tts_worker.py`(TTS 워커, `stream:tts`. TTS 한 건만 하고 나머지는 `job_worker.py`). 참고 토막(`reference_clip.read_reference_clips`)과 문장을 `gpt_sovits.read_with_my_voice`로 넘긴다. 작업의 pitch는 쓰지 않는다 (#139)
+  - `gpt_sovits.py`(#139): GPT-SoVITS 서버(`GPT_SOVITS_URL`, 기본 `http://127.0.0.1:9880`)에 `POST /tts`. 참고 토막을 점수 순서로 써 보고 거절당하면 다음 토막, 서버에 닿지 않으면 예외 → 워커가 재시도
   - `tests/`(pytest. 실행 명령은 위 "명령어")
   `rvc_cli.py`, `uvr_cli.py`, `rvc/`, `uvr/`, `docs/`, `assets/`는 외부 rvc-cli 코드라 고치지 않습니다. 꼭 필요하면 먼저 물어봐 주세요.
 - `rvc/configs/*.json`은 실행할 때마다 바뀝니다. 커밋하지 않습니다.
