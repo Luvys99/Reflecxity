@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from fastapi import HTTPException
 
 from job_worker import JobFailed, JobWorker, connect_redis, read_worker_number
-from training import DEFAULT_CPU_CORES, DEFAULT_SAMPLE_RATE, prepare_training, train_voice_model
+from training import DEFAULT_CPU_CORES, DEFAULT_SAMPLE_RATE, NoReferenceClip, prepare_training, train_voice_model
 
 # 학습 코드가 user/, logs/, rvc_cli.py를 이 폴더 기준으로 찾는다
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -44,6 +44,8 @@ def run_train_job(job):
     except HTTPException as e:
         # 녹음이 짧아 조각이 10개 이하: 다시 해도 같으니 바로 실패
         raise JobFailed(e.detail)
+    except NoReferenceClip as e:
+        raise JobFailed(str(e))
 
 
 def create_train_worker(redis_client, worker_number=1):

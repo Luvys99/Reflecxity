@@ -4,13 +4,14 @@ import asyncio
 # 모델 명령어 실행 함수 (비동기 처리)
 
 
-async def run_command(command, user_uuid, step_name):
+# cwd: 실행할 폴더 (없으면 지금 폴더)
+async def run_command(command, user_uuid, step_name, cwd=None):
     process = None
     try:
         print(f"[Model {user_uuid}] {step_name} 단계 시작...")
 
         process = await asyncio.create_subprocess_exec(
-            *command, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+            *command, cwd=cwd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
         )
 
         async def print_stdout_logs():
