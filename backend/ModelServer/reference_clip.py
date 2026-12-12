@@ -115,6 +115,10 @@ def rank_clips(clips):
     return sorted(clips, key=lambda clip: clip["score"], reverse=True)[:KEEP_CLIPS]
 
 
+def reference_dir(user_uuid):
+    return os.path.join("user", user_uuid, "reference")
+
+
 # 저장한 참고 토막 목록 (점수 높은 순). 없으면 빈 목록
 def read_reference_clips(reference_dir):
     path = os.path.join(reference_dir, REFERENCE_FILE)

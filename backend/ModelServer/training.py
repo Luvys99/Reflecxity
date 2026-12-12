@@ -13,7 +13,7 @@ from fastapi import HTTPException
 
 from auto_pitch import save_auto_pitch
 from command import run_command
-from reference_clip import read_reference_clips
+from reference_clip import read_reference_clips, reference_dir
 
 executor = ThreadPoolExecutor()
 
@@ -42,10 +42,6 @@ def prepare_training(user_uuid):
         f for f in os.listdir(dataset_path) if f.endswith(".m4a") or f.endswith(".ogg") or f.endswith(".wav")
     ]
     return dataset_path, voice_file_names
-
-
-def reference_dir(user_uuid):
-    return os.path.join("user", user_uuid, "reference")
 
 
 # 스크립트는 GPT-SoVITS 폴더에서 실행되므로 경로를 모두 절대 경로로 넘긴다

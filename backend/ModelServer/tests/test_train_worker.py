@@ -5,7 +5,6 @@ import threading
 import time
 
 import pytest
-from fastapi import HTTPException
 
 import train_worker
 from training import NoReferenceClip
@@ -38,7 +37,7 @@ def fake_training_results(monkeypatch, *results):
         if result is not None:
             raise result
 
-    monkeypatch.setattr(train_worker, "train_voice_model", fake_train_model)
+    monkeypatch.setattr(train_worker, "make_reference_clips", fake_train_model)
     return calls
 
 
@@ -82,19 +81,6 @@ def test_녹음_폴더가_없으면_바로_실패한다(test_redis, train_job_wo
 
     assert test_redis.hget(job, "status") == "fail"
     assert test_redis.hget(job, "error") == "녹음 폴더 없음"
-    assert count_unfinished_jobs(test_redis) == 0
-
-
-def test_조각이_10개_이하면_재시도하지_않고_실패한다(test_redis, train_job_worker, monkeypatch):
-    calls = fake_training_results(monkeypatch, HTTPException(status_code=500, detail="조각 10개 이하"))
-    job = enqueue_train_job(test_redis)
-
-    train_job_worker.process_next_job()
-    train_job_worker.process_next_job()  # 한 번 더 돌아도 다시 꺼낼 것이 없어야 한다
-
-    assert test_redis.hget(job, "status") == "fail"
-    assert test_redis.hget(job, "error") == "조각 10개 이하"
-    assert len(calls) == 1
     assert count_unfinished_jobs(test_redis) == 0
 
 
@@ -241,7 +227,7 @@ def test_학습_중에는_살아_있다고_알려서_다른_워커가_가져가�
     async def slow_training(*args):
         await asyncio.sleep(0.8)
 
-    monkeypatch.setattr(train_worker, "train_voice_model", slow_training)
+    monkeypatch.setattr(train_worker, "make_reference_clips", slow_training)
     job = enqueue_train_job(test_redis)
     train_job_worker.heartbeat_seconds = 0.1
     second_worker = train_worker.create_train_worker(test_redis, 2)

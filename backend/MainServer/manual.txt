@@ -92,7 +92,7 @@
 
 *   **요청:** POST `/users/{user_uuid}/tts` (form)
     *   `tts_text`: 읽을 문장
-    *   `pitch`: 음 높이 (선택). 안 보내면 학습 때 잰 자동 피치, 그것도 없으면 config.ini 기본값(3)
+    *   `pitch`: 음 높이 (선택). 받지만 쓰지 않는다. GPT-SoVITS가 참고 토막의 높이를 따라 읽는다 (#139)
 *   Redis 대기열에 넣고 Windows TTS 워커가 끝낼 때까지 최대 90초(TTS_WAIT_SECONDS) 기다린다
 *   **응답:**
     *   성공: WAV 파일 (audio/wav)
