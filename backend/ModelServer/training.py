@@ -1,4 +1,4 @@
-# 학습 파이프라인: 녹음 합치기 → UVR → preprocess → extract → train → index → 결과 확인 → 자동 피치
+# 학습 파이프라인: 참고 토막 고르기 → 녹음 합치기 → UVR → preprocess → extract → train → index → 결과 확인 → 자동 피치
 # 결과(성공 / 실패) 기록은 부르는 쪽이 한다 (학습 워커 → Redis)
 import asyncio
 import os
@@ -13,6 +13,7 @@ from fastapi import HTTPException
 
 from auto_pitch import save_auto_pitch
 from command import run_command
+from reference_clip import read_reference_clips
 
 executor = ThreadPoolExecutor()
 
@@ -23,6 +24,15 @@ DEFAULT_CPU_CORES = 4
 # 학습 횟수 (녹음 전체를 몇 번 훑나). 2는 결과가 거의 기계음이었고, 10부터 녹음 주인이 듣기에 괜찮았고 20·30은 10과 차이가 거의 없었다 (#65)
 TRAIN_EPOCHS = 10
 
+# 참고 토막을 고르는 스크립트는 GPT-SoVITS Python(3.12)으로 돌린다 (Whisper·DNSMOS·ERes2NetV2가 거기 있다, #138)
+DEFAULT_GPT_SOVITS_DIR = r"C:\dev\gpt-sovits"
+PICK_REFERENCE_SCRIPT = os.path.join("scripts", "gpt_sovits", "pick_reference.py")
+
+
+# 녹음에 참고 토막으로 쓸 5~10초 말소리가 없음. 다시 해도 같다
+class NoReferenceClip(Exception):
+    pass
+
 
 # 학습 전 준비: 녹음 폴더와 녹음 파일 목록을 돌려준다
 # 녹음 폴더가 없으면 FileNotFoundError
@@ -32,6 +42,30 @@ def prepare_training(user_uuid):
         f for f in os.listdir(dataset_path) if f.endswith(".m4a") or f.endswith(".ogg") or f.endswith(".wav")
     ]
     return dataset_path, voice_file_names
+
+
+def reference_dir(user_uuid):
+    return os.path.join("user", user_uuid, "reference")
+
+
+# 스크립트는 GPT-SoVITS 폴더에서 실행되므로 경로를 모두 절대 경로로 넘긴다
+def pick_reference_command(gpt_sovits_dir, dataset_path, output_dir):
+    return [
+        os.path.join(gpt_sovits_dir, "runtime", "python.exe"),
+        os.path.abspath(PICK_REFERENCE_SCRIPT),
+        os.path.abspath(dataset_path),
+        os.path.abspath(output_dir),
+    ]
+
+
+# 녹음에서 참고 토막(5~10초 + 그 토막의 글)을 골라 user/{uuid}/reference에 저장한다 (#138)
+# 녹음 합치기·UVR이 원래 녹음을 지우기 전에 부른다
+async def make_reference_clips(user_uuid, dataset_path):
+    gpt_sovits_dir = os.environ.get("GPT_SOVITS_DIR", DEFAULT_GPT_SOVITS_DIR)
+    command = pick_reference_command(gpt_sovits_dir, dataset_path, reference_dir(user_uuid))
+    await run_command(command, user_uuid, "reference", cwd=gpt_sovits_dir)
+    if not read_reference_clips(reference_dir(user_uuid)):
+        raise NoReferenceClip("참고 토막으로 쓸 5~10초 말소리가 없습니다")
 
 
 # 녹음이 여러 개면 원래 음질 그대로 하나로 합친다 (첫 녹음의 샘플레이트에 맞춘다, #74)
@@ -64,6 +98,7 @@ async def combine_audio(user_uuid, dataset_path, voice_file_names):
 
 # 비동기 모델 생성 작업 (모델 서버에서 비동기 처리)
 async def train_voice_model(user_uuid, dataset_path, sample_rate, cpu_cores, voice_file_names):
+    await make_reference_clips(user_uuid, dataset_path)
     # --- 0. 음성 통합 시스템 실행 ---
     voice_file = await combine_audio(user_uuid, dataset_path, voice_file_names)
     # --- 1. Uvr 실행 ---

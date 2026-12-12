@@ -8,6 +8,7 @@ import pytest
 from fastapi import HTTPException
 
 import train_worker
+from training import NoReferenceClip
 
 
 @pytest.fixture
@@ -95,6 +96,18 @@ def test_조각이_10개_이하면_재시도하지_않고_실패한다(test_redi
     assert test_redis.hget(job, "error") == "조각 10개 이하"
     assert len(calls) == 1
     assert count_unfinished_jobs(test_redis) == 0
+
+
+def test_참고_토막으로_쓸_말소리가_없으면_재시도하지_않고_실패한다(test_redis, train_job_worker, monkeypatch):
+    calls = fake_training_results(monkeypatch, NoReferenceClip("참고 토막으로 쓸 5~10초 말소리가 없습니다"))
+    job = enqueue_train_job(test_redis)
+
+    train_job_worker.process_next_job()
+    train_job_worker.process_next_job()
+
+    assert test_redis.hget(job, "status") == "fail"
+    assert test_redis.hget(job, "error") == "참고 토막으로 쓸 5~10초 말소리가 없습니다"
+    assert len(calls) == 1
 
 
 def test_원인_모를_에러는_한_번_다시_해서_성공할_수_있다(test_redis, train_job_worker, monkeypatch):
