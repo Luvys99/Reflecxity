@@ -181,6 +181,50 @@ TTS 변환은 짧은 문장 약 10초, 긴 문장(결과 10.5초) 11 ~ 31초 걸
 - **`install.bat`**: `pip install --upgrade setuptools`가 최신 setuptools를 설치하는데, 최신 버전에는 `pkg_resources`가 없어 librosa를 불러올 때 `ModuleNotFoundError`가 납니다. `setuptools<70`으로 고정했습니다.
 - **`start.bat`**: 원래 팀 컴퓨터의 경로(`C:\Users\user\rvc-cli`)가 고정돼 있어서, 파일이 있는 폴더 기준으로 실행하게 바꿨습니다.
 
+## GPT-SoVITS 설치 (Windows + NVIDIA GPU)
+
+번역 음성을 RVC 대신 GPT-SoVITS(v2ProPlus, 학습 없이 참고 토막만 사용)로 만들기 위한 설치입니다 ([#135](../../issues/135), 비교 결과 [#136](../../issues/136)). Model Server와 같은 Windows에 **따로** 설치합니다 (패키지가 Python 3.12 전용 환경을 갖고 있음).
+
+- 필요한 공간: 약 35GB (패키지 10.9GB + 푼 폴더 약 20GB + 받아 적기 모델 약 3GB). 설치가 끝나면 패키지(`C:\dev\gpt-sovits-download`)는 지워도 됩니다
+- 확인한 환경: Windows, RTX 3060 12GB (드라이버 610.88)
+
+### 1. 설치
+
+```powershell
+cd C:\dev\Reflecxity\backend\ModelServer
+powershell -ExecutionPolicy Bypass -File scripts\install_gpt_sovits.ps1
+```
+
+`C:\dev\gpt-sovits`에 아래 순서로 설치하고, 다시 실행하면 끝난 단계는 건너뜁니다.
+
+1. 통합 패키지 `GPT-SoVITS-v5-20261005.7z` 받기 (Hugging Face `lj1995/GPT-SoVITS-windows-package`, SHA256 확인). 이미 받은 파일이 있으면 `-PackagePath <파일>`
+2. 압축 풀기 (7-Zip 공식 `7zr.exe`, 설치 없이 실행만)
+3. 한국어 형태소 분석기 `python-mecab-ko` + `eunjeon` 연결 파일 (아래 "패키지에서 고친 것")
+4. 받아 적기 모델 Faster Whisper `large-v3` → `models\faster-whisper-large-v3`
+5. 참고 토막 깨끗함 점수 모델 DNSMOS (Microsoft, CC BY 4.0) → `models\dnsmos\sig_bak_ovr.onnx`
+6. 확인: 한국어 형태소 분석, Whisper(GPU), DNSMOS, 목소리 닮음 모델(ERes2NetV2, GPU)이 `[OK]`로 나와야 합니다
+
+### 2. 실행
+
+```powershell
+cd C:\dev\gpt-sovits
+runtime\python.exe api_v2.py -a 127.0.0.1 -p 9880 -c GPT_SoVITS/configs/tts_infer.yaml
+```
+
+- 기본 설정(`tts_infer.yaml`의 `custom`)이 v2ProPlus + GPU입니다
+- 같은 컴퓨터의 TTS 워커만 부르므로 `127.0.0.1`로만 엽니다 (방화벽 설정 필요 없음)
+
+확인 (같은 Windows에서, 결과가 `out.wav`로 저장되면 됨):
+
+```powershell
+curl.exe -G http://127.0.0.1:9880/tts --data-urlencode "text=Where is the restroom?" --data-urlencode "text_lang=en" --data-urlencode "ref_audio_path=<5~10초 녹음.wav>" --data-urlencode "prompt_text=<그 녹음에서 한 말>" --data-urlencode "prompt_lang=ko" -o out.wav
+```
+
+### 패키지에서 고친 것
+
+- **한국어 형태소 분석**: 패키지(g2pk2)는 Windows에서 `eunjeon`을 쓰는데 `eunjeon`은 Python 3.6용만 있어 설치되지 않습니다 (한국어 문장이 전부 실패). 같은 일을 하는 `python-mecab-ko`를 설치하고 `eunjeon` 이름으로 연결합니다 (`scripts/gpt_sovits/eunjeon`)
+- **Faster Whisper가 켜지지 않음**: `ctranslate2` 3.24가 cuDNN 8(`cudnn64_8.dll`)을 찾는데 패키지의 torch에는 cuDNN 9만 있습니다. cuDNN 8은 패키지 안 `nvidia\cudnn\bin`에 있지만 Windows가 찾지 못해서, 쓰는 쪽에서 그 폴더를 DLL 경로와 `PATH`에 넣습니다 (`scripts/gpt_sovits/check_install.py`의 `add_cuda_dll_dirs`)
+
 ## Main Server 실행 (macOS)
 
 Main Server는 사용자(UUID)를 MariaDB에 저장하고, 녹음 업로드·학습·TTS 요청을 Model Server로 전달합니다. Model Server가 다른 컴퓨터(예: Windows GPU 컴퓨터)에 있어도 됩니다 ([#2](../../issues/2)).
