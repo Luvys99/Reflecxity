@@ -46,6 +46,7 @@
 - `backend/ModelServer`: 프로젝트 코드는 아래 파일뿐입니다.
   - `main.py`(FastAPI, 48000. 녹음 파일 올리기·목록·삭제, 사용자 삭제만. 학습·TTS는 HTTP 주소 없이 워커가 Redis로 받는다, #47)
   - `training.py`(학습 파이프라인, 학습 횟수 `TRAIN_EPOCHS`), `tts.py`(모델 파일 찾기, TTS 실행), `command.py`(하위 프로세스 실행기, 학습·TTS 공용)
+  - `reference_clip.py`(참고 토막 고르는 규칙, #138, numpy만): 말소리 구간 자르기 → 5~10초 후보 → 소리 크기 거르기 → 점수 줄 세우기, `user/{uuid}/reference/reference.json` 읽기·쓰기. 점수를 내는 모델(DNSMOS·ERes2NetV2·Whisper)은 `scripts/gpt_sovits/pick_reference.py`가 GPT-SoVITS Python(3.12, `GPT_SOVITS_DIR`)으로 돌고, 학습 워커가 `training.make_reference_clips`로 부른다
   - `auto_pitch.py`(자동 피치, #59): 학습 끝에 녹음 높이(F0)를 재서 `logs/{uuid}/auto_pitch.txt`에 저장, TTS 워커가 읽는다. 기준값은 `tts.TTS_VOICE_F0_HZ`(기계 음성을 바꾸면 실제 변환으로 다시 맞춘다)
   - `job_worker.py`(워커 공통: Redis 스트림에서 꺼내기, `job:{id}` 기록, 재시도. 다시 해도 같은 실패는 `JobFailed`). 워커 이름은 `컴퓨터이름-번호`(`--number`, 기본 1). 한 컴퓨터에 같은 종류의 워커를 여러 개 켤 때는 번호를 다르게, 다시 켤 때는 같은 번호로 (#51)
   - `train_worker.py`(학습 워커, 서버와 별개 프로세스. 학습 한 건만 하고 나머지는 `job_worker.py`, 학습 파이프라인은 `training.py`를 같이 씀)

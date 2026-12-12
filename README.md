@@ -213,6 +213,7 @@ runtime\python.exe api_v2.py -a 127.0.0.1 -p 9880 -c GPT_SoVITS/configs/tts_infe
 
 - 기본 설정(`tts_infer.yaml`의 `custom`)이 v2ProPlus + GPU입니다
 - 같은 컴퓨터의 TTS 워커만 부르므로 `127.0.0.1`로만 엽니다 (방화벽 설정 필요 없음)
+- 학습 워커는 학습할 때 이 폴더의 Python으로 참고 토막을 고릅니다 ([#138](../../issues/138)). 다른 곳에 설치했다면 Model Server `.env`에 `GPT_SOVITS_DIR`를 적습니다 (기본 `C:\dev\gpt-sovits`)
 
 확인 (같은 Windows에서, 결과가 `out.wav`로 저장되면 됨):
 
@@ -223,7 +224,7 @@ curl.exe -G http://127.0.0.1:9880/tts --data-urlencode "text=Where is the restro
 ### 패키지에서 고친 것
 
 - **한국어 형태소 분석**: 패키지(g2pk2)는 Windows에서 `eunjeon`을 쓰는데 `eunjeon`은 Python 3.6용만 있어 설치되지 않습니다 (한국어 문장이 전부 실패). 같은 일을 하는 `python-mecab-ko`를 설치하고 `eunjeon` 이름으로 연결합니다 (`scripts/gpt_sovits/eunjeon`)
-- **Faster Whisper가 켜지지 않음**: `ctranslate2` 3.24가 cuDNN 8(`cudnn64_8.dll`)을 찾는데 패키지의 torch에는 cuDNN 9만 있습니다. cuDNN 8은 패키지 안 `nvidia\cudnn\bin`에 있지만 Windows가 찾지 못해서, 쓰는 쪽에서 그 폴더를 DLL 경로와 `PATH`에 넣습니다 (`scripts/gpt_sovits/check_install.py`의 `add_cuda_dll_dirs`)
+- **Faster Whisper가 켜지지 않음**: `ctranslate2` 3.24가 cuDNN 8(`cudnn64_8.dll`)을 찾는데 패키지의 torch에는 cuDNN 9만 있습니다. cuDNN 8은 패키지 안 `nvidia\cudnn\bin`에 있지만 Windows가 찾지 못해서, 쓰는 쪽에서 그 폴더를 DLL 경로와 `PATH`에 넣습니다 (`scripts/gpt_sovits/cuda_dlls.py`)
 
 ## Main Server 실행 (macOS)
 
