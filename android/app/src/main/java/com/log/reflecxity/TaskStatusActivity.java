@@ -75,6 +75,9 @@ public class TaskStatusActivity extends AppCompatActivity {
     private TextView txtEta;
     private TextView txtEtaLabel;
     private long estimatedSeconds;
+    // 학습 상태를 다시 묻는 간격. 학습이 30초 안팎이라(#139) 3초마다 (#93에서는 학습 5분에 10초였다)
+    private static final long CHECK_INTERVAL_MS = 3000;
+    private static final long ALMOST_DONE_SECONDS = 5;
     private long elapsedBaseSeconds = -1;
     private long elapsedBaseAt;
     private boolean isWaiting;
@@ -534,7 +537,7 @@ public class TaskStatusActivity extends AppCompatActivity {
         long elapsed = elapsedBaseSeconds + (System.currentTimeMillis() - elapsedBaseAt) / 1000;
         long remaining = estimatedSeconds - elapsed;
         txtEtaLabel.setText(R.string.training_remaining_label);
-        txtEta.setText(remaining <= 30 ? getString(R.string.training_almost) : getString(R.string.training_remaining, (int) Math.ceil(remaining / 60.0)));
+        txtEta.setText(formatRemaining(remaining));
         if (progressRing.isIndeterminate()) {
             // 보이는 동안에는 바꿀 수 없어서 잠깐 숨긴다
             progressRing.setVisibility(View.INVISIBLE);
@@ -542,6 +545,17 @@ public class TaskStatusActivity extends AppCompatActivity {
             progressRing.setVisibility(View.VISIBLE);
         }
         progressRing.setProgressCompat((int) Math.min(99, elapsed * 100 / Math.max(1, estimatedSeconds)), true);
+    }
+
+    // 학습이 30초 안팎이라(#139) 1분 안쪽은 초로 보여 준다 (#140)
+    private String formatRemaining(long remainingSeconds) {
+        if (remainingSeconds <= ALMOST_DONE_SECONDS) {
+            return getString(R.string.training_almost);
+        }
+        if (remainingSeconds < 60) {
+            return getString(R.string.training_remaining_seconds, (int) remainingSeconds);
+        }
+        return getString(R.string.training_remaining, (int) Math.ceil(remainingSeconds / 60.0));
     }
 
     // 끝(완료·실패): 남은 시간 대신 아이콘, 기다리는 동안 안내는 숨긴다
@@ -559,7 +573,7 @@ public class TaskStatusActivity extends AppCompatActivity {
 
     private void checkTrainingLater(String userUuid) {
         Handler handler = new Handler();
-        handler.postDelayed(() -> checkTraining(userUuid), 10000); // 10초마다 모델 상태를 다시 확인 (학습이 약 5분이라 30초는 늦었다, #93)
+        handler.postDelayed(() -> checkTraining(userUuid), CHECK_INTERVAL_MS);
     }
 
     // 학습 상태를 한 번에 묻는다 (#63): status 값으로 대기·학습 중·완료·실패를 나눈다
