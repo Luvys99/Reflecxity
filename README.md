@@ -21,7 +21,7 @@
 Reflecxity/
 ├── backend/
 │   ├── MainServer/    구글 로그인, 번역 대행, 학습·TTS 대기열 (FastAPI + MariaDB + Redis)
-│   └── ModelServer/   녹음 저장(FastAPI), 학습 워커(참고 토막 고르기), TTS 워커(GPT-SoVITS 호출)
+│   └── ModelServer/   녹음 저장(FastAPI), 학습 워커(참고 토막 + 미세 학습), TTS 워커(GPT-SoVITS 엔진)
 └── android/           녹음, STT, 번역, 재생 (Android)
 ```
 
@@ -38,15 +38,13 @@ TTS:  번역된 문장 + 참고 토막 → [GPT-SoVITS] → 내 목소리·말�
 
 같은 1분 녹음(공개 화자)으로 학습해 같은 문장을 읽힌 결과입니다. 학습한 목소리 → 번역할 문장 → RVC → GPT-SoVITS 학습 없이 → GPT-SoVITS 미세 학습 순서로 나옵니다. 모든 소리는 같은 음량(-23 LUFS)으로 맞췄습니다.
 
-<!-- 영상: GitHub 웹에서 README를 편집해 docs/media의 mp4를 이 자리에 끌어다 놓으면 재생기가 붙는다 -->
-- 여성: [docs/media/compare_female.mp4](docs/media/compare_female.mp4)
-https://github.com/user-attachments/assets/a5a3015e-4300-4b80-b27b-6805607a53bc 
-- 남성: [docs/media/compare_male.mp4](docs/media/compare_male.mp4)
+**여성** (Zeroth-Korean 126번)
+
+https://github.com/user-attachments/assets/a5a3015e-4300-4b80-b27b-6805607a53bc
+
+**남성** (Zeroth-Korean 149번)
+
 https://github.com/user-attachments/assets/3a068fd4-828c-447f-9063-a2c5c1a07ef5
-
-
-
-
 
 ### 비교
 
