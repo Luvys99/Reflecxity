@@ -26,7 +26,7 @@ Reflecxity/
 ```
 
 ```
-학습: 녹음 → 깨끗하고 또렷한 5~10초 참고 토막 + 그 토막에서 한 말 고르기
+학습: 녹음 → 참고 토막(깨끗하고 또렷한 5~10초 + 그 토막에서 한 말) 고르기 → GPT-SoVITS 미세 학습(내 목소리 모델)
 TTS:  번역된 문장 + 참고 토막 → [GPT-SoVITS] → 내 목소리·말투의 음성
 ```
 
@@ -79,11 +79,11 @@ env\python.exe tts_worker.py              # TTS 워커
 - Main Server(다른 컴퓨터)에서 접속하려면 Windows 방화벽에서 48000 포트를 허용합니다.
 - 동작 확인은 Main까지 켜고 아래 "Main Server 실행"의 동작 확인으로 봅니다.
 
-1분 녹음(아이폰, 한국어) 기준 걸린 시간입니다 ([#139](../../issues/139)).
+1분 녹음 기준 걸린 시간입니다 (RTX 3060).
 
 | 단계 | 시간 |
 | --- | --- |
-| 학습 (참고 토막 고르기) | 28초 (원래 RVC 학습 3분 7초) |
+| 학습: 참고 토막 고르기 + 미세 학습 ([#150](../../issues/150)) | 6분 31초 (원래 RVC 학습 3분 7초) |
 | TTS 한 문장 (Main 요청 → 음성 받기) | 1.3~3.7초 (원래 edge-tts + RVC 3~17초, 10문장 중 2개 실패) |
 
 ### 원래 스크립트에서 고친 것
@@ -123,7 +123,7 @@ runtime\python.exe api_v2.py -a 127.0.0.1 -p 9880 -c GPT_SoVITS/configs/tts_infe
 
 - 기본 설정(`tts_infer.yaml`의 `custom`)이 v2ProPlus + GPU입니다
 - 같은 컴퓨터의 TTS 워커만 부르므로 `127.0.0.1`로만 엽니다 (방화벽 설정 필요 없음)
-- 학습 워커는 학습할 때 이 폴더의 Python으로 참고 토막을 고릅니다 ([#138](../../issues/138)). 다른 곳에 설치했다면 Model Server `.env`에 `GPT_SOVITS_DIR`를 적습니다 (기본 `C:\dev\gpt-sovits`)
+- 학습 워커는 학습할 때 이 폴더의 Python으로 참고 토막을 고르고([#138](../../issues/138)) 미세 학습합니다([#150](../../issues/150)). 다른 곳에 설치했다면 Model Server `.env`에 `GPT_SOVITS_DIR`를 적습니다 (기본 `C:\dev\gpt-sovits`)
 
 확인 (같은 Windows에서, 결과가 `out.wav`로 저장되면 됨):
 
