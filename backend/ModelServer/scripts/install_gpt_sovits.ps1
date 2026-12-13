@@ -84,9 +84,11 @@ if (Test-Path $Python) {
     Remove-Item $ExtractDir
 }
 
-Write-Step "3. 한국어 형태소 분석기 (python-mecab-ko + eunjeon 연결)"
+Write-Step "3. 한국어 형태소 분석기 (python-mecab-ko + eunjeon 연결), 대기열(Redis)"
 # 패키지는 Windows에서 eunjeon을 쓰는데 eunjeon은 Python 3.6용만 있다 (패키지는 3.12)
 Invoke-Native $Python @("-m", "pip", "install", "--no-warn-script-location", "python-mecab-ko==$MecabVersion")
+# TTS 워커가 이 Python으로 돌며 대기열(Redis)을 읽는다 (#152). Model Server와 같은 버전
+Invoke-Native $Python @("-m", "pip", "install", "--no-warn-script-location", "redis==7.0.1")
 Copy-Item (Join-Path $GptSovitsScripts "eunjeon") $SitePackages -Recurse -Force
 
 Write-Step "4. 받아 적기 모델 (Faster Whisper $WhisperModel, 약 3GB)"

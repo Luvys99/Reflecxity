@@ -3,13 +3,14 @@
 import os
 
 from command import run_command
+from gpt_sovits import MODEL_FILES as USER_MODEL_FILES
 from reference_clip import read_reference_clips, reference_dir
 
 # 참고 토막을 고르는 스크립트는 GPT-SoVITS Python(3.12)으로 돌린다 (Whisper·DNSMOS·ERes2NetV2가 거기 있다, #138)
 DEFAULT_GPT_SOVITS_DIR = r"C:\dev\gpt-sovits"
 PICK_REFERENCE_SCRIPT = os.path.join("scripts", "gpt_sovits", "pick_reference.py")
 FINETUNE_SCRIPT = os.path.join("scripts", "gpt_sovits", "finetune.py")
-MODEL_FILES = ("gpt.ckpt", "sovits.pth")
+MODEL_FILES = tuple(USER_MODEL_FILES.values())
 
 
 # 녹음에 참고 토막으로 쓸 5~10초 말소리가 없음. 다시 해도 같다

@@ -14,7 +14,10 @@ import yaml
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
+sys.path.insert(0, os.path.dirname(os.path.dirname(SCRIPT_DIR)))  # Model Server 폴더
 from cuda_dlls import add_cuda_dll_dirs  # noqa: E402
+
+from gpt_sovits import MODEL_FILES  # noqa: E402
 
 VERSION = "v2ProPlus"
 WHISPER_DIR = os.path.join("models", "faster-whisper-large-v3")  # install_gpt_sovits.ps1이 받는 위치
@@ -148,8 +151,8 @@ def collect_model(work, exp_name, model_dir):
     gpt = sorted(glob.glob(f"GPT_weights_{VERSION}/{exp_name}-e{GPT_EPOCHS}.ckpt"))
     if not sovits or not gpt:
         raise RuntimeError(f"학습 결과가 없습니다: SoVITS {sovits}, GPT {gpt}")
-    shutil.move(sovits[-1], os.path.join(model_dir, "sovits.pth"))
-    shutil.move(gpt[-1], os.path.join(model_dir, "gpt.ckpt"))
+    shutil.move(sovits[-1], os.path.join(model_dir, MODEL_FILES["sovits"]))
+    shutil.move(gpt[-1], os.path.join(model_dir, MODEL_FILES["gpt"]))
     for leftover in glob.glob(f"SoVITS_weights_{VERSION}/{exp_name}_*") + glob.glob(
         f"GPT_weights_{VERSION}/{exp_name}-*"
     ):

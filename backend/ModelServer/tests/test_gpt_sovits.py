@@ -1,78 +1,96 @@
-# gpt_sovits.py가 GPT-SoVITS 서버(api_v2.py)에 보내는 요청과 실패 처리를 확인한다. 서버는 가짜로 바꾼다 (#139)
+# gpt_sovits.py의 읽기 규칙(모델 바꿔 끼우기, 반복 오류 다시 만들기, 음량, 언어)을 확인한다. 엔진은 가짜로 바꾼다 (#152)
 # 실행: cd backend/ModelServer && .venv/bin/python -m pytest tests
+import io
 import os
 
+import numpy as np
 import pytest
-import requests
+import soundfile as sf
 
 import gpt_sovits
 
-CLIPS = [
-    {"file": "ref_1.wav", "text": "안녕하세요", "language": "ko"},
-    {"file": "ref_2.wav", "text": "Nice to meet you", "language": "en"},
-]
+CLIPS = [{"file": "ref_1.wav", "text": "안녕하세요", "language": "ko"}]
+SAMPLE_RATE = 32000
 
 
-class FakeResponse:
-    def __init__(self, status_code, content=b"", text=""):
-        self.status_code = status_code
-        self.content = content
-        self.text = text
+class FakeEngine:
+    # 부를 때마다 lengths의 길이(초)만큼 작은 소리를 돌려준다
+    def __init__(self, *lengths):
+        self.lengths = list(lengths)
+        self.synthesized = []
+        self.models = []
+
+    def use_model(self, model_dir):
+        self.models.append(model_dir)
+
+    def synthesize(self, text, language, clip_path, clip_text, clip_language):
+        self.synthesized.append((text, language, clip_path, clip_text, clip_language))
+        seconds = self.lengths[len(self.synthesized) - 1]
+        times = np.arange(int(seconds * SAMPLE_RATE)) / SAMPLE_RATE
+        return SAMPLE_RATE, (0.001 * np.sin(2 * np.pi * 200 * times)).astype(np.float32)
 
 
-def fake_server(monkeypatch, *responses):
-    # 가짜 서버: 요청마다 responses를 앞에서부터 하나씩 돌려준다. 예외면 던진다
-    requests_sent = []
-
-    def fake_post(url, json, timeout):
-        requests_sent.append((url, json, timeout))
-        response = responses[len(requests_sent) - 1]
-        if isinstance(response, Exception):
-            raise response
-        return response
-
-    monkeypatch.setattr(gpt_sovits.requests, "post", fake_post)
-    return requests_sent
+def read_wav(data):
+    return sf.read(io.BytesIO(data))
 
 
-def test_1등_참고_토막과_그_글로_읽고_음성을_돌려준다(monkeypatch):
-    monkeypatch.setenv("GPT_SOVITS_URL", "http://gpt-sovits:9880")
-    sent = fake_server(monkeypatch, FakeResponse(200, b"wav"))
+def test_사용자_모델로_바꾸고_1등_참고_토막과_그_글로_읽는다():
+    engine = FakeEngine(1.5)
 
-    audio = gpt_sovits.read_with_my_voice(
-        "user1", "Where is the restroom?", CLIPS, os.path.join("user", "user1", "reference")
+    gpt_sovits.read_with_my_voice(engine, "Where is the restroom?", CLIPS, "reference", "model")
+
+    assert engine.models == ["model"]
+    assert engine.synthesized[0] == (
+        "Where is the restroom?",
+        "en",
+        os.path.join("reference", "ref_1.wav"),
+        "안녕하세요",
+        "ko",
     )
 
-    url, body, timeout = sent[0]
-    assert audio == b"wav"
-    assert url == "http://gpt-sovits:9880/tts"
-    assert body["text"] == "Where is the restroom?"
-    assert body["text_lang"] == "auto"
-    assert body["ref_audio_path"] == os.path.abspath(os.path.join("user", "user1", "reference", "ref_1.wav"))
-    assert (body["prompt_text"], body["prompt_lang"]) == ("안녕하세요", "ko")
-    assert timeout == gpt_sovits.REQUEST_TIMEOUT_SECONDS
+
+def test_한글이_있으면_한국어로_없으면_영어로_읽는다():
+    assert gpt_sovits.text_language("화장실이 어디예요?") == "ko"
+    assert gpt_sovits.text_language("Where is the restroom?") == "en"
 
 
-def test_거절당하면_다음_참고_토막으로_읽는다(monkeypatch):
-    sent = fake_server(monkeypatch, FakeResponse(400, text="bad ref"), FakeResponse(200, b"wav"))
+def test_글자_수에_비해_너무_길면_반복_오류로_보고_다시_만든다():
+    # "Wow, the view here is amazing! ..." 같은 감탄 + 질문 문장에서 9~15초로 반복이 생겼다 (#136)
+    text = "Wow, the view here is amazing! Would you mind taking a picture of us?"
+    engine = FakeEngine(15.0, 6.5)
 
-    audio = gpt_sovits.read_with_my_voice("user1", "Hello", CLIPS, "reference")
+    audio, _ = read_wav(gpt_sovits.read_with_my_voice(engine, text, CLIPS, "reference", "model"))
 
-    assert audio == b"wav"
-    assert [body["prompt_text"] for _, body, _ in sent] == ["안녕하세요", "Nice to meet you"]
-
-
-def test_모든_참고_토막이_거절당하면_이유를_모아_RuntimeError(monkeypatch):
-    fake_server(monkeypatch, FakeResponse(400, text="bad ref"), FakeResponse(500, text="tts failed"))
-
-    with pytest.raises(RuntimeError, match="ref_1.wav 400 bad ref / ref_2.wav 500 tts failed"):
-        gpt_sovits.read_with_my_voice("user1", "Hello", CLIPS, "reference")
+    assert len(engine.synthesized) == 2
+    assert len(audio) / SAMPLE_RATE == pytest.approx(6.5, abs=0.01)
 
 
-def test_서버에_닿지_않으면_다음_토막을_쓰지_않고_예외를_올린다(monkeypatch):
-    # 토막 문제가 아니라 서버 문제라 TTS 워커가 작업 전체를 다시 시도한다
-    sent = fake_server(monkeypatch, requests.ConnectionError("refused"))
+def test_다시_만들어도_계속_길면_RuntimeError():
+    engine = FakeEngine(15.0, 15.0, 15.0)
 
-    with pytest.raises(requests.ConnectionError):
-        gpt_sovits.read_with_my_voice("user1", "Hello", CLIPS, "reference")
-    assert len(sent) == 1
+    with pytest.raises(RuntimeError, match="반복 오류"):
+        gpt_sovits.read_with_my_voice(engine, "Thank you so much.", CLIPS, "reference", "model")
+    assert len(engine.synthesized) == gpt_sovits.MAX_TRIES
+
+
+def test_정상_길이의_기준은_실제_결과보다_넉넉하다():
+    # 정상 결과 중 가장 길었던 것 (#150): 한국어 "정말 감사합니다." 2.86초, 영어 "Wow, ..." 7.56초
+    assert gpt_sovits.max_seconds("정말 감사합니다.", "ko") > 2.86
+    assert gpt_sovits.max_seconds("Wow, the view here is amazing! Would you mind taking a picture of us?", "en") > 7.56
+    assert gpt_sovits.max_seconds("Wow, the view here is amazing! Would you mind taking a picture of us?", "en") < 9.2
+
+
+def test_작게_나온_결과를_일정한_크기로_키운다():
+    engine = FakeEngine(2.0)  # 진폭 0.001 = 약 -63dBFS (실제 결과처럼 아주 작게)
+
+    audio, _ = read_wav(gpt_sovits.read_with_my_voice(engine, "Hello", CLIPS, "reference", "model"))
+
+    rms_dbfs = 20 * np.log10(np.sqrt(np.mean(audio**2)))
+    assert rms_dbfs == pytest.approx(gpt_sovits.TARGET_RMS_DBFS, abs=0.5)
+
+
+def test_키울_때_가장_큰_소리가_찢어지지_않게_한다():
+    audio = np.zeros(32000, dtype=np.float32)
+    audio[100] = 0.5  # 평균은 아주 작고 한 점만 큰 소리
+
+    assert np.max(np.abs(gpt_sovits.normalize_loudness(audio))) <= gpt_sovits.PEAK_LIMIT + 1e-6
