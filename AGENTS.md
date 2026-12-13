@@ -51,8 +51,8 @@
   - `reference_clip.py`(참고 토막 고르는 규칙, #138, numpy만): 말소리 구간 자르기 → 5~10초 후보 → 소리 크기 거르기 → 점수 줄 세우기, `user/{uuid}/reference/reference.json` 읽기·쓰기. 점수를 내는 모델(DNSMOS·ERes2NetV2·Whisper)은 `scripts/gpt_sovits/pick_reference.py`가 GPT-SoVITS Python(3.12, `GPT_SOVITS_DIR`)으로 돌고, 학습 워커가 `training.make_reference_clips`로 부른다
   - `job_worker.py`(워커 공통: Redis 스트림에서 꺼내기, `job:{id}` 기록, 재시도. 다시 해도 같은 실패는 `JobFailed`). 워커 이름은 `컴퓨터이름-번호`(`--number`, 기본 1). 한 컴퓨터에 같은 종류의 워커를 여러 개 켤 때는 번호를 다르게, 다시 켤 때는 같은 번호로 (#51)
   - `train_worker.py`(학습 워커, 서버와 별개 프로세스. 학습 한 건만 하고 나머지는 `job_worker.py`)
-  - `tts_worker.py`(TTS 워커, `stream:tts`. TTS 한 건만 하고 나머지는 `job_worker.py`). 참고 토막(`reference_clip.read_reference_clips`)과 문장을 `gpt_sovits.read_with_my_voice`로 넘긴다 (#139)
-  - `gpt_sovits.py`(#139): GPT-SoVITS 서버(`GPT_SOVITS_URL`, 기본 `http://127.0.0.1:9880`)에 `POST /tts`. 참고 토막을 점수 순서로 써 보고 거절당하면 다음 토막, 서버에 닿지 않으면 예외 → 워커가 재시도
+  - `tts_worker.py`(TTS 워커, `stream:tts`. TTS 한 건만 하고 나머지는 `job_worker.py`). **GPT-SoVITS Python으로 GPT-SoVITS 폴더에서 실행**(#152): 워커마다 엔진을 들고, 사용자 파일은 `MODEL_SERVER_DIR` 기준 절대 경로. 참고 토막·학습한 모델이 없으면 바로 실패
+  - `gpt_sovits.py`(#152): `Engine`(GPT-SoVITS `TTS`를 감쌈, `use_model`로 사용자 모델 바꿔 끼우기 약 2.2초, 같은 사용자면 그대로), `read_with_my_voice`(1등 참고 토막으로 읽기, 길이가 2초 + 글자당 한국어 0.3·영어 0.11초를 넘거나(반복) 글자당 0.1·0.035초보다 짧으면(잘림) 다시, 음량을 -20dBFS로 맞춤, 언어는 한글 있으면 ko 아니면 en). 엔진 import는 `Engine` 안에서만 (테스트·학습 워커는 GPT-SoVITS 없이 돈다)
   - `tests/`(pytest. 실행 명령은 위 "명령어")
   - `scripts/`: `install_gpt_sovits.ps1`(GPT-SoVITS 설치, #137), `gpt_sovits/`(GPT-SoVITS Python으로 도는 스크립트: 설치 확인, 참고 토막 고르기 `pick_reference.py`, 미세 학습 `finetune.py`)
 

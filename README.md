@@ -64,17 +64,20 @@ cd Reflecxity\backend\ModelServer
 copy .env.example .env
 ```
 
-`REDIS_HOST`(Main Server가 있는 컴퓨터), `REDIS_PASSWORD`를 채웁니다. GPT-SoVITS를 기본 위치(`C:\dev\gpt-sovits`, `http://127.0.0.1:9880`)가 아닌 곳에 두었다면 `GPT_SOVITS_DIR`, `GPT_SOVITS_URL`도 적습니다.
+`REDIS_HOST`(Main Server가 있는 컴퓨터), `REDIS_PASSWORD`를 채웁니다. GPT-SoVITS를 기본 위치(`C:\dev\gpt-sovits`)가 아닌 곳에 두었다면 `GPT_SOVITS_DIR`도 적습니다.
 
 ### 3. 실행
 
-창 4개에서 하나씩 켭니다 (GPT-SoVITS 실행은 아래 "GPT-SoVITS 설치" 2번).
+창 3개에서 하나씩 켭니다. TTS 워커는 GPT-SoVITS 엔진을 직접 들고 있어서 **GPT-SoVITS의 Python**으로 실행합니다 ([#152](../../issues/152)).
 
 ```powershell
-.\start.bat                              # Model Server (녹음 저장, 48000)
-env\python.exe train_worker.py            # 학습 워커
-env\python.exe tts_worker.py              # TTS 워커
+.\start.bat                                                  # Model Server (녹음 저장, 48000)
+env\python.exe train_worker.py                                # 학습 워커 (참고 토막 + 미세 학습)
+C:\dev\gpt-sovits\runtime\python.exe tts_worker.py --number 1 # TTS 워커 (사용자 모델로 읽기)
 ```
+
+- TTS 워커를 더 켜면(`--number 2`) 워커마다 엔진을 따로 들어 서로 다른 사용자를 동시에 읽습니다. 워커 하나가 GPU 메모리를 더 씁니다
+- TTS 워커는 켜질 때 `backend/ModelServer/assets/warmup_ko.wav`로 한 번 읽어 둡니다(안 하면 첫 요청만 약 14초). 이 녹음은 [Zeroth-Korean](https://openslr.org/40/)(CC BY 4.0) 126번 화자의 문장입니다
 
 - Main Server(다른 컴퓨터)에서 접속하려면 Windows 방화벽에서 48000 포트를 허용합니다.
 - 동작 확인은 Main까지 켜고 아래 "Main Server 실행"의 동작 확인으로 봅니다.
@@ -114,22 +117,12 @@ powershell -ExecutionPolicy Bypass -File scripts\install_gpt_sovits.ps1
 5. 참고 토막 깨끗함 점수 모델 DNSMOS (Microsoft, CC BY 4.0) → `models\dnsmos\sig_bak_ovr.onnx`
 6. 확인: 한국어 형태소 분석, Whisper(GPU), DNSMOS, 목소리 닮음 모델(ERes2NetV2, GPU)이 `[OK]`로 나와야 합니다
 
-### 2. 실행
+### 2. 쓰는 곳
 
-```powershell
-cd C:\dev\gpt-sovits
-runtime\python.exe api_v2.py -a 127.0.0.1 -p 9880 -c GPT_SoVITS/configs/tts_infer.yaml
-```
-
-- 기본 설정(`tts_infer.yaml`의 `custom`)이 v2ProPlus + GPU입니다
-- 같은 컴퓨터의 TTS 워커만 부르므로 `127.0.0.1`로만 엽니다 (방화벽 설정 필요 없음)
+따로 켤 서버는 없습니다. 워커들이 이 폴더를 씁니다.
 - 학습 워커는 학습할 때 이 폴더의 Python으로 참고 토막을 고르고([#138](../../issues/138)) 미세 학습합니다([#150](../../issues/150)). 다른 곳에 설치했다면 Model Server `.env`에 `GPT_SOVITS_DIR`를 적습니다 (기본 `C:\dev\gpt-sovits`)
 
-확인 (같은 Windows에서, 결과가 `out.wav`로 저장되면 됨):
-
-```powershell
-curl.exe -G http://127.0.0.1:9880/tts --data-urlencode "text=Where is the restroom?" --data-urlencode "text_lang=en" --data-urlencode "ref_audio_path=<5~10초 녹음.wav>" --data-urlencode "prompt_text=<그 녹음에서 한 말>" --data-urlencode "prompt_lang=ko" -o out.wav
-```
+- TTS 워커는 이 폴더에서 엔진(v2ProPlus + GPU, `GPT_SoVITS/configs/tts_infer.yaml`)을 올리고, 작업마다 그 사용자의 미세 학습 모델로 바꿔 끼워 읽습니다 ([#152](../../issues/152))
 
 ### 패키지에서 고친 것
 

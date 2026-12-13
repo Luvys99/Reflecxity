@@ -301,5 +301,5 @@ def test_학습_중에는_살아_있다고_알려서_다른_워커가_가져가�
 def test_TTS_워커도_멈춘_작업을_되찾는다():
     import tts_worker
 
-    assert tts_worker.create_tts_worker(None).reclaim_idle_ms == 60_000
-    assert tts_worker.create_tts_worker(None).heartbeat_seconds is None
+    assert tts_worker.create_tts_worker(None, engine=None).reclaim_idle_ms == 60_000
+    assert tts_worker.create_tts_worker(None, engine=None).heartbeat_seconds is None

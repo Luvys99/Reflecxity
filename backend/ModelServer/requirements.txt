@@ -1,4 +1,4 @@
-# Model Server(main.py)와 학습·TTS 워커가 쓰는 것 (#141)
+# Model Server(main.py)와 학습 워커가 쓰는 것 (#141). TTS 워커는 GPT-SoVITS Python으로 돌고(#152) 같은 패키지를 그쪽에도 둔다
 # 참고 토막 고르기·TTS의 무거운 모델(Whisper·DNSMOS·ERes2NetV2·GPT-SoVITS)은 GPT-SoVITS 쪽 Python에 있다 (scripts/install_gpt_sovits.ps1)
 fastapi==0.112.0
 starlette==0.37.2
@@ -6,6 +6,6 @@ pydantic==2.8.2
 uvicorn==0.39.0
 python-multipart==0.0.20
 numpy==1.23.5
-requests>=2.31.0,<2.32.0
+soundfile==0.12.1
 redis==7.0.1
 python-dotenv==1.2.1
