@@ -42,6 +42,12 @@ def format_now():
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
+# Redis 서버 시계(ms). Main도 같은 시계로 재서 두 컴퓨터의 시계 차이와 상관없다 (#148)
+def redis_now_ms(redis_client):
+    seconds, microseconds = redis_client.time()
+    return seconds * 1000 + microseconds // 1000
+
+
 class JobWorker:
     def __init__(
         self,
@@ -125,8 +131,15 @@ class JobWorker:
             return
 
         # 2) 작업 실행
+        # started_ms: Main이 "시작한 뒤 지난 시간"을 잰다. 재시도하면 다시 써서 0부터 (#148)
         self.redis_client.hset(
-            job_key, mapping={"status": "progress", "worker": self.worker_name, "started_at": format_now()}
+            job_key,
+            mapping={
+                "status": "progress",
+                "worker": self.worker_name,
+                "started_at": format_now(),
+                "started_ms": redis_now_ms(self.redis_client),
+            },
         )
         print(f"[{self.worker_name}] {job_key} 시작 ({attempts}번째 시도)")
         try:
