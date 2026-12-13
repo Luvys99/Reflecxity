@@ -74,15 +74,15 @@ user_uuid = generate_uuid()
 
 | 외부 코드 | 부르는 곳 |
 | --- | --- |
-| 원래 모델 코드 (`rvc_cli.py`, `rvc/`, `uvr*`) | `ModelServer/tts.py`, `ModelServer/training.py` |
-| edge-tts (기계 음성) | `ModelServer/tts.py` |
+| GPT-SoVITS 서버 (`api_v2.py`) | `ModelServer/gpt_sovits.py` |
+| GPT-SoVITS 패키지의 Python·모델 (Whisper, DNSMOS, ERes2NetV2) | `ModelServer/scripts/gpt_sovits/` (학습 워커는 `training.py`가 하위 프로세스로 부름) |
 | Google 번역 API | `MainServer/main.py`의 `/translations` |
 | MariaDB | `MainServer/db_manager.py` |
 | Redis 대기열 | Main `train_queue.py`·`tts_queue.py`, Model `job_worker.py` |
 
-- 원래 모델 코드는 **고치지 않는다.** 동작을 바꿔야 하면 감싸는 쪽에서 해결한다 (예: #76은 rvc_cli 대신 tts.py에서 기계 음성을 직접 받았다).
+- GPT-SoVITS 패키지 코드는 **고치지 않는다.** 동작을 바꿔야 하면 감싸는 쪽에서 해결한다 (예: #137은 패키지가 찾는 `eunjeon`을 연결 파일로 대신했다).
 - 외부 호출에는 **시간 제한**을 둔다 (`requests`의 `timeout`, `asyncio.wait_for`). 기다리다 멈추는 요청을 만들지 않는다.
-- 무거운 import (torch, rvc_cli)는 쓰는 함수 안에서 하고 이유를 적는다. 테스트와 다른 워커가 불필요하게 불러오지 않게 한다.
+- 무거운 import (torch, faster_whisper, onnxruntime)는 쓰는 함수 안에서 하고 이유를 적는다. 테스트와 다른 워커가 불필요하게 불러오지 않게 한다.
 
 ## 6. 설정값과 비밀 정보
 

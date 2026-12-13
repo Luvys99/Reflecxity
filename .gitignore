@@ -11,17 +11,11 @@ backend/ModelServer/env/
 # Model Server 실행 중 생기는 파일
 backend/ModelServer/user/
 backend/ModelServer/temptts/
-backend/ModelServer/logs/*
-!backend/ModelServer/logs/mute/
+backend/ModelServer/logs/
 
-# 내려받는 모델 파일 (용량이 커서 저장소에 넣지 않음)
+# 예전 RVC(#141에서 지움)가 내려받아 둔 모델·실행 파일. 남아 있으면 지워도 된다
+backend/ModelServer/rvc/
 backend/ModelServer/uvrmodel/
-backend/ModelServer/rvc/models/**/*.pt
-backend/ModelServer/rvc/models/**/*.pth
-backend/ModelServer/rvc/models/**/*.bin
-backend/ModelServer/rvc/models/**/*.onnx
-
-# Windows에서 prerequisites가 받는 실행 파일
 backend/ModelServer/ffmpeg.exe
 backend/ModelServer/ffprobe.exe
 

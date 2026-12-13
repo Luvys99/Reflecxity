@@ -20,102 +20,29 @@
 ```
 Reflecxity/
 ├── backend/
-│   ├── MainServer/    사용자(UUID) 관리, 요청 중계, 학습 대기열 (FastAPI + MariaDB)
-│   └── ModelServer/   녹음 저장, UVR 전처리, RVC 학습, TTS + RVC 변환 (FastAPI)
+│   ├── MainServer/    구글 로그인, 번역 대행, 학습·TTS 대기열 (FastAPI + MariaDB + Redis)
+│   └── ModelServer/   녹음 저장(FastAPI), 학습 워커(참고 토막 고르기), TTS 워커(GPT-SoVITS 호출)
 └── android/           녹음, STT, 번역, 재생 (Android)
 ```
 
 ```
-번역된 텍스트 → [TTS] → 기계 음성 → [RVC + 내 목소리 모델] → 내 목소리 음성
+학습: 녹음 → 깨끗하고 또렷한 5~10초 참고 토막 + 그 토막에서 한 말 고르기
+TTS:  번역된 문장 + 참고 토막 → [GPT-SoVITS] → 내 목소리·말투의 음성
 ```
 
-## Model Server 실행 (macOS)
-
-원본은 Windows + NVIDIA GPU(CUDA) 기준으로 만들어져 있어서, Mac에서 녹음 업로드 → 학습 → TTS 변환까지 돌아가도록 고쳤습니다 ([#1](../../issues/1)).
-
-### 확인한 환경
-
-| 항목 | 버전 |
-| --- | --- |
-| OS | macOS (Apple M4, 메모리 16GB) |
-| Python | 3.9.6 |
-| 학습 장치 | Mac GPU(MPS). 특징 추출(extract) 단계만 CPU |
-
-### 1. ffmpeg 설치
-
-UVR 결과를 OGG로 저장하려면 **libvorbis 인코더가 들어 있는 ffmpeg**이 필요합니다.
-Homebrew 기본 ffmpeg(`brew install ffmpeg`)에는 libvorbis가 없어서 학습이 UVR 단계에서 실패합니다.
-
-```bash
-brew tap homebrew-ffmpeg/ffmpeg
-brew trust --formula homebrew-ffmpeg/ffmpeg/ffmpeg
-brew install homebrew-ffmpeg/ffmpeg/ffmpeg
-
-ffmpeg -hide_banner -encoders | grep vorbis   # libvorbis가 보이면 성공
-```
-
-기본 ffmpeg이 이미 설치돼 있으면 먼저 `brew uninstall ffmpeg`로 지웁니다.
-
-### 2. Python 가상 환경과 패키지
-
-```bash
-cd backend/ModelServer
-python3 -m venv .venv
-.venv/bin/pip install "pip<24.1"
-.venv/bin/pip install -r requirements.txt
-```
-
-### 3. 사전 학습 모델 받기
-
-RVC 사전 학습 모델(v2), 음색 추출 모델(contentvec), 음높이 추출 모델(rmvpe)을 받습니다 (약 1.2GB).
-
-```bash
-.venv/bin/python rvc_cli.py prerequisites --exe False
-```
-
-UVR(잡음 제거) 모델(약 1GB)은 **첫 학습 때 `uvrmodel/` 폴더로 자동으로** 받습니다.
-모델 파일은 용량이 커서 저장소에 넣지 않습니다 (`.gitignore`).
-
-### 4. 서버 실행
-
-```bash
-.venv/bin/python main.py
-```
-
-- 주소: `http://localhost:48000`
-- API 문서(Swagger): `http://localhost:48000/docs`
-
-### 5. 동작 확인
-
-`test-user`는 예시 사용자 ID이고, `voice.wav`는 1분 이상 말한 녹음 파일입니다.
-
-```bash
-# 녹음 업로드 → user/test-user/raw/
-curl -F "file=@voice.wav" localhost:48000/user/test-user/upload
-curl localhost:48000/user/test-user/files
-```
-
-학습과 TTS는 Model 서버의 HTTP 주소가 아니라 워커(`train_worker.py`, `tts_worker.py`)가 Redis에서 작업을 꺼내 처리합니다 ([#17](../../issues/17), [#47](../../issues/47)).
-전체 흐름은 Main까지 켜고 아래 "Main Server 실행"의 동작 확인으로 봅니다.
-
-### 참고
-
-- **녹음 길이**: 녹음을 잘랐을 때 조각이 10개 이하이면 학습이 실패로 처리됩니다. 1분 이상 녹음을 권장합니다.
-- **TTS는 인터넷이 필요합니다**: 기계 음성은 `edge-tts`로 Microsoft 음성 서버에서 받아 옵니다. 서버 응답에 따라 가끔 실패할 수 있으니 다시 요청해 봅니다.
-- **실행하면 설정 파일이 바뀝니다**: CUDA가 없는 환경에서 실행하면 RVC가 `rvc/configs/v1|v2/*.json`의 `fp16_run`을 `false`로 바꿔 저장합니다. 이 변경은 커밋하지 않습니다.
+원본은 기계 음성(edge-tts)을 RVC로 내 음색만 바꾸는 방식이라 말투가 기계 같았습니다. 비교해 보고([#136](../../issues/136)) GPT-SoVITS로 바꿨습니다([#135](../../issues/135)). 바꾸기 전 코드는 태그 [`rvc-final`](../../tree/rvc-final)에 있습니다.
 
 ## Model Server 실행 (Windows + NVIDIA GPU)
 
-원본과 같은 환경(Windows + CUDA)입니다. 원래 팀의 설치 스크립트를 그대로 쓰고, 지금 다시 설치하면 깨지는 부분만 고쳤습니다 ([#8](../../issues/8)).
+Model Server와 학습·TTS 워커는 GPT-SoVITS(아래)와 **같은 Windows 컴퓨터**에서 돌립니다. 워커가 GPT-SoVITS의 Python과 API를 쓰기 때문입니다.
 
 ### 확인한 환경
 
 | 항목 | 버전 |
 | --- | --- |
 | OS | Windows |
-| GPU | NVIDIA GeForce RTX 3060 (드라이버의 CUDA 13.3) |
-| Python | 3.9 (`install.bat`이 Miniconda로 설치) |
-| torch | 2.3.1+cu121 |
+| GPU | NVIDIA GeForce RTX 3060 12GB |
+| Python | 3.9 (`install.bat`이 Miniconda로 설치. GPT-SoVITS는 자기 Python 3.12를 따로 가짐) |
 
 ### 1. 설치
 
@@ -129,56 +56,39 @@ cd Reflecxity\backend\ModelServer
 .\install.bat
 ```
 
-`install.bat`은 `%UserProfile%\Miniconda3`에 Miniconda를 설치하고, `ModelServer\env`에 Python 3.9 환경을 만든 뒤 패키지와 CUDA 12.1용 torch를 설치합니다. 시스템에 Python을 등록하지는 않습니다.
+`install.bat`은 `%UserProfile%\Miniconda3`에 Miniconda를 설치하고 `ModelServer\env`에 Python 3.9 환경을 만든 뒤 `requirements.txt`(FastAPI·Redis·requests 정도)를 설치합니다. 시스템에 Python을 등록하지는 않습니다.
 
-GPU가 잡히는지 확인합니다. `True`가 나와야 합니다.
-
-```powershell
-env\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
-```
-
-### 2. 사전 학습 모델 받기
-
-Windows에서는 `ffmpeg.exe`, `ffprobe.exe`도 같이 받습니다 (`--exe` 기본값).
+### 2. 설정 (`.env`)
 
 ```powershell
-env\python.exe rvc_cli.py prerequisites
+copy .env.example .env
 ```
 
-### 3. 서버 실행
+`REDIS_HOST`(Main Server가 있는 컴퓨터), `REDIS_PASSWORD`를 채웁니다. GPT-SoVITS를 기본 위치(`C:\dev\gpt-sovits`, `http://127.0.0.1:9880`)가 아닌 곳에 두었다면 `GPT_SOVITS_DIR`, `GPT_SOVITS_URL`도 적습니다.
+
+### 3. 실행
+
+창 4개에서 하나씩 켭니다 (GPT-SoVITS 실행은 아래 "GPT-SoVITS 설치" 2번).
 
 ```powershell
-.\start.bat
+.\start.bat                              # Model Server (녹음 저장, 48000)
+env\python.exe train_worker.py            # 학습 워커
+env\python.exe tts_worker.py              # TTS 워커
 ```
 
-- 다른 컴퓨터(Main Server)에서 접속하려면 Windows 방화벽에서 48000 포트를 허용해야 합니다. 처음 실행할 때 뜨는 허용 창에서 허용합니다.
-- 동작 확인은 macOS와 같습니다. `localhost` 대신 `127.0.0.1`을 씁니다 (Windows에서 `localhost`가 IPv6로 먼저 연결되면 접속되지 않을 수 있음).
+- Main Server(다른 컴퓨터)에서 접속하려면 Windows 방화벽에서 48000 포트를 허용합니다.
+- 동작 확인은 Main까지 켜고 아래 "Main Server 실행"의 동작 확인으로 봅니다.
 
-10분 10초짜리 녹음(m4a, 앱과 같은 형식) 기준 걸린 시간입니다 (Main Server가 있는 Mac에서 와이파이로 요청, 2 epoch).
+1분 녹음(아이폰, 한국어) 기준 걸린 시간입니다 ([#139](../../issues/139)).
 
 | 단계 | 시간 |
 | --- | --- |
-| UVR 모델 다운로드 (첫 학습 때 한 번만, 와이파이) | 약 9분 |
-| UVR (잡음 제거) | 약 2분 |
-| 자르기 → 특징 추출 | 약 42초 |
-| 학습 (2 epoch) | 약 75초 |
-| index 저장 | 약 12초 |
-| **합계 (다운로드 제외)** | **약 4분 10초** |
-
-지금은 학습을 **10 epoch**로 합니다 ([#65](../../issues/65)). 2 epoch는 결과가 거의 기계음이었고, 10 epoch부터 녹음 주인이 듣기에 괜찮았고 20·30 epoch는 10과 차이가 거의 없었습니다. 같은 녹음으로 잰 학습 전체 시간(작업 시작 → 끝, UVR 포함)입니다.
-
-| 녹음 | 2 epoch | 10 epoch |
-| --- | --- | --- |
-| 2분 | 2분 52초 | 3분 22초 |
-| 5분 | 3분 27초 | 5분 7초 |
-
-TTS 변환은 짧은 문장 약 10초, 긴 문장(결과 10.5초) 11 ~ 31초 걸렸습니다. 기계 음성을 인터넷(edge-tts)에서 받아 와서 네트워크 상태에 따라 달라집니다.
-
-`raw/`에 `.ogg` 파일이 이미 있으면 UVR을 이미 마친 것으로 보고 건너뜁니다.
+| 학습 (참고 토막 고르기) | 28초 (원래 RVC 학습 3분 7초) |
+| TTS 한 문장 (Main 요청 → 음성 받기) | 1.3~3.7초 (원래 edge-tts + RVC 3~17초, 10문장 중 2개 실패) |
 
 ### 원래 스크립트에서 고친 것
 
-- **`install.bat`**: `pip install --upgrade setuptools`가 최신 setuptools를 설치하는데, 최신 버전에는 `pkg_resources`가 없어 librosa를 불러올 때 `ModuleNotFoundError`가 납니다. `setuptools<70`으로 고정했습니다.
+- **`install.bat`**: `setuptools<70`으로 고정했습니다 (최신 setuptools에는 `pkg_resources`가 없어 설치한 패키지를 불러올 때 오류). RVC용 torch(CUDA) 설치는 뺐습니다 ([#141](../../issues/141)).
 - **`start.bat`**: 원래 팀 컴퓨터의 경로(`C:\Users\user\rvc-cli`)가 고정돼 있어서, 파일이 있는 폴더 기준으로 실행하게 바꿨습니다.
 
 ## GPT-SoVITS 설치 (Windows + NVIDIA GPU)
@@ -273,25 +183,26 @@ python3 -m venv .venv
 
 ### 4. 동작 확인 (Main → Model)
 
+모든 요청에 앱 키 헤더(`X-App-Key`, `.env`의 `APP_KEY`, [#103](../../issues/103))가, 사용자별 요청에는 출입증(`Authorization: Bearer <access token>`)이 필요합니다. 사용자와 출입증은 앱의 구글 로그인(`POST /auth/google`, [#119](../../issues/119))으로 만듭니다.
+
 ```bash
-# 1) 사용자 생성 → {"uuid": ...}
-curl -X POST localhost:28300/users
+H1="X-App-Key: <APP_KEY>"; H2="Authorization: Bearer <access token>"
 
-# 2) 녹음 업로드 (m4a / ogg / wav, 그 밖은 400)
-curl -F "file=@voice.m4a" localhost:28300/users/<uuid>/recordings
+# 1) 녹음 업로드 (m4a / ogg / wav, 그 밖은 400)
+curl -H "$H1" -H "$H2" -F "file=@voice.m4a" localhost:28300/users/<uuid>/recordings
 
-# 3) 학습 요청 (대기열에 들어감) → 상태 확인: {"status": "queued" | "progress" | "success" | "fail", ...}
-curl -X POST localhost:28300/users/<uuid>/training
-curl localhost:28300/users/<uuid>/training
+# 2) 학습 요청 (대기열에 들어감) → 상태 확인: {"status": "queued" | "progress" | "success" | "fail", ...}
+curl -H "$H1" -H "$H2" -X POST localhost:28300/users/<uuid>/training
+curl -H "$H1" -H "$H2" localhost:28300/users/<uuid>/training
 
-# 4) 번역 (Main이 Google 번역을 대신 부름, .env에 GOOGLE_TRANSLATE_API_KEY 필요)
-curl -X POST localhost:28300/translations -H "Content-Type: application/json" -d '{"text": "안녕하세요", "target": "en"}'
+# 3) 번역 (Main이 Google 번역을 대신 부름, .env에 GOOGLE_TRANSLATE_API_KEY 필요)
+curl -H "$H1" -H "$H2" -X POST localhost:28300/translations -H "Content-Type: application/json" -d '{"text": "안녕하세요", "target": "en"}'
 
-# 5) TTS (결과 음성 파일을 바로 받음)
-curl -X POST localhost:28300/users/<uuid>/tts -F "tts_text=Hello, this is my voice." -o result.wav
+# 4) TTS (결과 음성 파일을 바로 받음)
+curl -H "$H1" -H "$H2" -X POST localhost:28300/users/<uuid>/tts -F "tts_text=Hello, this is my voice." -o result.wav
 ```
 
-Mac(Main, MariaDB) + Windows RTX 3060(Model)에서 10분 녹음 기준 학습 요청부터 Main이 완료를 확인하기까지 4분 20초, TTS는 약 20초 걸렸습니다. TTS는 edge-tts 응답에 따라 가끔 실패하니 다시 요청해 봅니다.
+걸린 시간은 위 "Model Server 실행"의 표를 봅니다 (학습 1분 녹음 28초, TTS 1.3~3.7초).
 
 ### 5. 다른 사람에게 잠깐 열기 (체험·시연용)
 

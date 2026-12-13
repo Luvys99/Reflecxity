@@ -144,9 +144,8 @@ app.add_middleware(
 )
 
 MODEL_SERVER_API_URL = config.get("MODEL_SERVER", "api_url")
-DEFAULT_PITCH = int(config.get("TTS", "default_pitch"))
 # 학습 시간 초과 (초). 워커가 작업을 꺼낸 뒤 이 시간이 지나도 안 끝나면 실패로 응답한다 (워커가 죽고 다시 안 켜진 경우)
-# 기본 10분: 10분 녹음 학습이 약 4분 10초, 재시도 1번까지 하면 약 8~9분 (Windows RTX 3060). 원래 값은 6시간이었다 (#11, #42)
+# 기본 10분: 학습(참고 토막 고르기)은 1분 녹음 약 30초라(#139) 워커가 죽고 다시 안 켜진 경우만 걸린다. 원래 값은 6시간이었다 (#11, #42)
 MODEL_GENERATION_TIMEOUT_SECONDS = int(os.environ.get("MODEL_GENERATION_TIMEOUT", 600))
 # TTS 결과를 기다리는 최대 시간 (초). 워커 시도 3번 × 약 15~20초에 여유를 둔 값 (#38)
 TTS_WAIT_SECONDS = int(os.environ.get("TTS_WAIT_SECONDS", 90))
@@ -426,10 +425,10 @@ async def get_training_status(user_uuid: str):
     "/users/{user_uuid}/tts",
     tags=["TTS"],
     summary="TTS (텍스트 → 내 목소리)",
-    description="Redis에 TTS 작업(`job:{id}`)을 넣고 `stream:tts`에 번호를 넣는다. Windows의 TTS 워커가 끝 신호(`job:{id}:done`)를 줄 때까지 `BLPOP`으로 기다렸다가(최대 `TTS_WAIT_SECONDS`, 기본 90초) 결과 음성(`job:{id}:result`)을 내려준다. 빈 문장·학습이 끝나지 않은 사용자는 400, 워커 실패는 500, 시간 초과는 504. pitch는 받지만 쓰지 않는다: RVC 때 기계 음성 높이를 맞추던 값이고, GPT-SoVITS는 참고 토막의 높이를 따라 읽는다 (#139).",
+    description="Redis에 TTS 작업(`job:{id}`)을 넣고 `stream:tts`에 번호를 넣는다. Windows의 TTS 워커가 끝 신호(`job:{id}:done`)를 줄 때까지 `BLPOP`으로 기다렸다가(최대 `TTS_WAIT_SECONDS`, 기본 90초) 결과 음성(`job:{id}:result`)을 내려준다. 빈 문장·학습이 끝나지 않은 사용자는 400, 워커 실패는 500, 시간 초과는 504. 목소리 높이는 GPT-SoVITS가 참고 토막을 따라 정한다 (#139).",
     dependencies=[Depends(require_owner), rate_limit("tts", by_user=True)],
 )
-async def synthesize_tts(user_uuid: str, tts_text: str = Form(...), pitch: Optional[int] = Form(None)):
+async def synthesize_tts(user_uuid: str, tts_text: str = Form(...)):
     # 입구 검사: 다시 해도 같은 요청은 큐에 넣지 않는다
     if not tts_text.strip():
         raise HTTPException(status_code=400, detail="문장이 비어 있습니다.")
@@ -437,7 +436,7 @@ async def synthesize_tts(user_uuid: str, tts_text: str = Form(...), pitch: Optio
     if train_job is None or train_job["status"] != "success":
         raise HTTPException(status_code=400, detail="학습이 끝난 모델이 없습니다.")
 
-    job_id = await enqueue_tts_job(redis_client, user_uuid, tts_text, pitch, DEFAULT_PITCH)
+    job_id = await enqueue_tts_job(redis_client, user_uuid, tts_text)
     status, audio = await wait_for_tts_result(redis_binary_client, job_id, TTS_WAIT_SECONDS)
 
     # 실패면 결과를 받으러 가지 않는다 (예전에는 이전 문장의 음성이 나갔다, #38)

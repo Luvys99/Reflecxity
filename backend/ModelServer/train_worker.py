@@ -2,12 +2,8 @@
 # 학습 = 녹음에서 참고 토막 고르기 (#139부터. GPT-SoVITS는 따로 학습하지 않고 참고 토막만 따라 읽는다)
 # 실행: env\python.exe train_worker.py [--number 2] (Model Server와 별개 프로세스, 번호는 한 컴퓨터에 여러 개 켤 때, #51)
 # 꺼내기·기록·재시도는 job_worker.py, 여기는 학습 한 건을 하는 부분만
-import os
-
-# main.py와 같은 이유 (Mac에서 RVC 변환이 멈추는 문제). torch를 import하기 전에 설정해야 한다
-os.environ.setdefault("OMP_NUM_THREADS", "1")
-
 import asyncio
+import os
 
 from dotenv import load_dotenv
 

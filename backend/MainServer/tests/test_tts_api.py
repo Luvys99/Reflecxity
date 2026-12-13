@@ -52,26 +52,26 @@ def request_tts(api, user_uuid, text="Hello", **form):
 def test_워커가_성공하면_결과_음성을_돌려주고_Redis에서_지운다(api, test_redis, trained_user):
     worker, taken = start_fake_tts_worker(test_redis, "success")
 
-    response = request_tts(api, trained_user, "Nice to meet you", pitch=5)
+    response = request_tts(api, trained_user, "Nice to meet you")
     worker.join()
 
     assert response.status_code == 200
     assert response.content == FAKE_AUDIO
     assert response.headers["content-type"] == "audio/wav"
     assert taken["text"] == "Nice to meet you"
-    assert taken["pitch"] == "5"
     assert test_redis.get(f"job:{taken['job_id']}:result") is None  # 가져가면서 지웠다
 
 
-def test_pitch를_안_보내면_pitch_없이_기본값만_넣어_워커가_고르게_한다(api, test_redis, trained_user):
-    # 워커가 자동 피치 → 기본값 순서로 고른다 (#59)
+def test_예전_앱이_pitch를_보내도_작업에는_문장만_넣는다(api, test_redis, trained_user):
+    # 목소리 높이는 GPT-SoVITS가 참고 토막을 따라 정한다 (#139). 높이 설정이 있던 옛 앱은 pitch를 보낸다
     worker, taken = start_fake_tts_worker(test_redis, "success")
 
-    request_tts(api, trained_user)
+    response = request_tts(api, trained_user, pitch=5)
     worker.join()
 
+    assert response.status_code == 200
     assert "pitch" not in taken
-    assert taken["default_pitch"] == str(main.DEFAULT_PITCH)
+    assert "default_pitch" not in taken
 
 
 def test_워커가_실패하면_결과가_남아_있어도_돌려주지_않고_500으로_답한다(api, test_redis, trained_user):
