@@ -45,16 +45,15 @@
   - 학습은 `train_queue.py`, TTS는 `tts_queue.py`가 Redis에 작업을 넣고 결과를 읽습니다 (Windows 워커가 처리). 그 밖의 Model 호출(업로드, 파일, 사용자 삭제)은 HTTP
 - `backend/ModelServer`: 프로젝트 코드는 아래 파일뿐입니다.
   - `main.py`(FastAPI, 48000. 녹음 파일 올리기·목록·삭제, 사용자 삭제만. 학습·TTS는 HTTP 주소 없이 워커가 Redis로 받는다, #47)
-  - `training.py`(학습 파이프라인, 학습 횟수 `TRAIN_EPOCHS`), `tts.py`(모델 파일 찾기, TTS 실행), `command.py`(하위 프로세스 실행기, 학습·TTS 공용)
+  - 번역 음성은 GPT-SoVITS(같은 Windows에 따로 설치, `scripts/install_gpt_sovits.ps1`, #137)가 참고 토막을 따라 읽는다. RVC 시절 코드는 #141에서 지웠다 (태그 `rvc-final`)
+  - `training.py`(학습 = 참고 토막 고르기 스크립트 실행 `make_reference_clips`), `command.py`(하위 프로세스 실행기)
   - `reference_clip.py`(참고 토막 고르는 규칙, #138, numpy만): 말소리 구간 자르기 → 5~10초 후보 → 소리 크기 거르기 → 점수 줄 세우기, `user/{uuid}/reference/reference.json` 읽기·쓰기. 점수를 내는 모델(DNSMOS·ERes2NetV2·Whisper)은 `scripts/gpt_sovits/pick_reference.py`가 GPT-SoVITS Python(3.12, `GPT_SOVITS_DIR`)으로 돌고, 학습 워커가 `training.make_reference_clips`로 부른다
-  - `auto_pitch.py`(자동 피치, #59): 학습 끝에 녹음 높이(F0)를 재서 `logs/{uuid}/auto_pitch.txt`에 저장, TTS 워커가 읽는다. 기준값은 `tts.TTS_VOICE_F0_HZ`(기계 음성을 바꾸면 실제 변환으로 다시 맞춘다)
   - `job_worker.py`(워커 공통: Redis 스트림에서 꺼내기, `job:{id}` 기록, 재시도. 다시 해도 같은 실패는 `JobFailed`). 워커 이름은 `컴퓨터이름-번호`(`--number`, 기본 1). 한 컴퓨터에 같은 종류의 워커를 여러 개 켤 때는 번호를 다르게, 다시 켤 때는 같은 번호로 (#51)
-  - `train_worker.py`(학습 워커, 서버와 별개 프로세스. 학습 한 건만 하고 나머지는 `job_worker.py`. #139부터 학습 = 참고 토막 고르기 `training.make_reference_clips`)
-  - `tts_worker.py`(TTS 워커, `stream:tts`. TTS 한 건만 하고 나머지는 `job_worker.py`). 참고 토막(`reference_clip.read_reference_clips`)과 문장을 `gpt_sovits.read_with_my_voice`로 넘긴다. 작업의 pitch는 쓰지 않는다 (#139)
+  - `train_worker.py`(학습 워커, 서버와 별개 프로세스. 학습 한 건만 하고 나머지는 `job_worker.py`)
+  - `tts_worker.py`(TTS 워커, `stream:tts`. TTS 한 건만 하고 나머지는 `job_worker.py`). 참고 토막(`reference_clip.read_reference_clips`)과 문장을 `gpt_sovits.read_with_my_voice`로 넘긴다 (#139)
   - `gpt_sovits.py`(#139): GPT-SoVITS 서버(`GPT_SOVITS_URL`, 기본 `http://127.0.0.1:9880`)에 `POST /tts`. 참고 토막을 점수 순서로 써 보고 거절당하면 다음 토막, 서버에 닿지 않으면 예외 → 워커가 재시도
   - `tests/`(pytest. 실행 명령은 위 "명령어")
-  `rvc_cli.py`, `uvr_cli.py`, `rvc/`, `uvr/`, `docs/`, `assets/`는 외부 rvc-cli 코드라 고치지 않습니다. 꼭 필요하면 먼저 물어봐 주세요.
-- `rvc/configs/*.json`은 실행할 때마다 바뀝니다. 커밋하지 않습니다.
+  - `scripts/`: `install_gpt_sovits.ps1`(GPT-SoVITS 설치, #137), `gpt_sovits/`(GPT-SoVITS Python으로 도는 스크립트: 설치 확인, 참고 토막 고르기 `pick_reference.py`)
 
 ## Redis 키 (Main과 워커의 약속)
 Main(`MainServer/train_queue.py`)과 워커(`ModelServer/job_worker.py`, `*_worker.py`)는 서로 import하지 않고 아래 이름으로만 만납니다. 한쪽을 바꾸면 다른 쪽과 양쪽 테스트도 같이 바꿉니다.
@@ -63,7 +62,7 @@ Main(`MainServer/train_queue.py`)과 워커(`ModelServer/job_worker.py`, `*_work
 | --- | --- | --- | --- |
 | `stream:train` / 그룹 `train-workers` | Stream | Main(`XADD`) → 학습 워커 | 한 줄에 `job_id` |
 | `stream:tts` / 그룹 `tts-workers` | Stream | Main(`XADD`) → TTS 워커 | 한 줄에 `job_id` |
-| `job:{job_id}` | Hash | Main이 만들고 워커가 상태를 바꿈 | `type`, `user`, `status`, `attempts`, `error`, `message_id`, 시각들 (TTS는 `text`, `default_pitch`, `pitch`는 요청에 있을 때만) |
+| `job:{job_id}` | Hash | Main이 만들고 워커가 상태를 바꿈 | `type`, `user`, `status`, `attempts`, `error`, `message_id`, 시각들 (TTS는 `text`) |
 | `user:{uuid}:train` | String | Main | 그 사용자의 최근 학습 `job_id` |
 | `job:{job_id}:result` | String (bytes) | 워커 → Main(`GETDEL`) | 작업 결과 (TTS는 wav). Main이 가져가면서 지움, 못 가져가면 10분 뒤 자동 삭제 |
 | `job:{job_id}:done` | List | 워커 → Main(`BLPOP`) | 최종 `success` / `fail` 신호 (재시도 중에는 없음). 10분 뒤 자동 삭제 |
