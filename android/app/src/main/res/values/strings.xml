@@ -127,6 +127,7 @@
     <string name="training_body">앱을 꺼도 학습은 계속돼요. 끝나면 알림으로 알려 드려요.</string>
     <string name="training_remaining_label">남은 시간</string>
     <string name="training_remaining">약 %1$d분</string>
+    <string name="training_remaining_seconds">약 %1$d초</string>
     <string name="training_almost">곧 끝나요</string>
     <string name="training_waiting">순서 기다리는 중</string>
     <string name="training_waiting_ahead">앞에 %1$d명이 학습 중이에요</string>
