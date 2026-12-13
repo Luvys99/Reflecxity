@@ -40,7 +40,13 @@ TTS:  번역된 문장 + 참고 토막 → [GPT-SoVITS] → 내 목소리·말�
 
 <!-- 영상: GitHub 웹에서 README를 편집해 docs/media의 mp4를 이 자리에 끌어다 놓으면 재생기가 붙는다 -->
 - 여성: [docs/media/compare_female.mp4](docs/media/compare_female.mp4)
+https://github.com/user-attachments/assets/a5a3015e-4300-4b80-b27b-6805607a53bc 
 - 남성: [docs/media/compare_male.mp4](docs/media/compare_male.mp4)
+https://github.com/user-attachments/assets/3a068fd4-828c-447f-9063-a2c5c1a07ef5
+
+
+
+
 
 ### 비교
 
