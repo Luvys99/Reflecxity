@@ -7,13 +7,18 @@ import time
 import pytest
 
 import train_worker
-from training import NoReferenceClip
+from training import NoReferenceClip, NotEnoughSpeech
 
 
 @pytest.fixture
 def train_job_worker(test_redis, monkeypatch):
     # 테스트 Redis로 학습 워커를 만든다. 기본은 녹음이 있는 상태
     monkeypatch.setattr(train_worker, "prepare_training", lambda user_uuid: ("raw", ["voice.m4a"]))
+
+    async def no_fine_tune(*args):  # 미세 학습(수 분)은 따로 확인한다 (test_training.py)
+        return None
+
+    monkeypatch.setattr(train_worker, "fine_tune", no_fine_tune)
     job_worker = train_worker.create_train_worker(test_redis)
     job_worker.wait_for_job_ms = 100
     job_worker.create_group_if_missing()
@@ -110,6 +115,38 @@ def test_참고_토막으로_쓸_말소리가_없으면_재시도하지_않고_�
     assert test_redis.hget(job, "status") == "fail"
     assert test_redis.hget(job, "error") == "참고 토막으로 쓸 5~10초 말소리가 없습니다"
     assert len(calls) == 1
+
+
+def test_학습에_쓸_말소리가_없으면_재시도하지_않고_실패한다(test_redis, train_job_worker, monkeypatch):
+    fake_training_results(monkeypatch, None)
+
+    async def no_speech(*args):
+        raise NotEnoughSpeech("녹음에서 학습에 쓸 말소리를 찾지 못했습니다")
+
+    monkeypatch.setattr(train_worker, "fine_tune", no_speech)
+    job = enqueue_train_job(test_redis)
+
+    train_job_worker.process_next_job()
+    train_job_worker.process_next_job()
+
+    assert test_redis.hget(job, "status") == "fail"
+    assert test_redis.hget(job, "error") == "녹음에서 학습에 쓸 말소리를 찾지 못했습니다"
+
+
+def test_참고_토막을_못_고르면_미세_학습을_하지_않는다(test_redis, train_job_worker, monkeypatch):
+    # 미세 학습(수 분)을 쓰기 전에 빠른 단계에서 끝낸다
+    fake_training_results(monkeypatch, NoReferenceClip("참고 토막으로 쓸 5~10초 말소리가 없습니다"))
+    fine_tune_calls = []
+
+    async def remember_fine_tune(*args):
+        fine_tune_calls.append(args)
+
+    monkeypatch.setattr(train_worker, "fine_tune", remember_fine_tune)
+    enqueue_train_job(test_redis)
+
+    train_job_worker.process_next_job()
+
+    assert fine_tune_calls == []
 
 
 def test_원인_모를_에러는_한_번_다시_해서_성공할_수_있다(test_redis, train_job_worker, monkeypatch):
