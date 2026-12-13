@@ -62,7 +62,7 @@ Main(`MainServer/train_queue.py`)과 워커(`ModelServer/job_worker.py`, `*_work
 | --- | --- | --- | --- |
 | `stream:train` / 그룹 `train-workers` | Stream | Main(`XADD`) → 학습 워커 | 한 줄에 `job_id` |
 | `stream:tts` / 그룹 `tts-workers` | Stream | Main(`XADD`) → TTS 워커 | 한 줄에 `job_id` |
-| `job:{job_id}` | Hash | Main이 만들고 워커가 상태를 바꿈 | `type`, `user`, `status`, `attempts`, `error`, `message_id`, 시각들 (TTS는 `text`) |
+| `job:{job_id}` | Hash | Main이 만들고 워커가 상태를 바꿈 | `type`, `user`, `status`, `attempts`, `error`, `message_id`, 시각들, `started_ms`(워커가 Redis 시계로 적은 시작 시각, Main이 학습 중 지난 시간을 잰다, #148) (TTS는 `text`) |
 | `user:{uuid}:train` | String | Main | 그 사용자의 최근 학습 `job_id` |
 | `job:{job_id}:result` | String (bytes) | 워커 → Main(`GETDEL`) | 작업 결과 (TTS는 wav). Main이 가져가면서 지움, 못 가져가면 10분 뒤 자동 삭제 |
 | `job:{job_id}:done` | List | 워커 → Main(`BLPOP`) | 최종 `success` / `fail` 신호 (재시도 중에는 없음). 10분 뒤 자동 삭제 |

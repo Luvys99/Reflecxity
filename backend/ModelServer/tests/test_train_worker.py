@@ -57,6 +57,22 @@ def test_성공하면_success로_기록하고_목록에서_끝낸다(test_redis,
     assert count_unfinished_jobs(test_redis) == 0
 
 
+def test_시작할_때_Redis_시계로_시작_시각을_적는다(test_redis, train_job_worker, monkeypatch):
+    # Main이 이 값으로 학습 중 지난 시간을 잰다 (#148)
+    started = []
+
+    async def remember_started_ms(*args):
+        started.append(int(test_redis.hget("job:job1", "started_ms")))
+
+    monkeypatch.setattr(train_worker, "make_reference_clips", remember_started_ms)
+    enqueue_train_job(test_redis)
+    seconds, microseconds = test_redis.time()
+
+    train_job_worker.process_next_job()
+
+    assert abs(started[0] - (seconds * 1000 + microseconds // 1000)) < 5_000
+
+
 def test_녹음이_없으면_학습하지_않고_바로_실패한다(test_redis, train_job_worker, monkeypatch):
     calls = fake_training_results(monkeypatch, None)
     monkeypatch.setattr(train_worker, "prepare_training", lambda user_uuid: ("raw", []))

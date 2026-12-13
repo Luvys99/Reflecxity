@@ -87,13 +87,22 @@ async def count_jobs_ahead(redis_client, job):
     return ahead
 
 
-async def measure_working_ms(redis_client, job):
-    # 워커가 이 작업을 꺼낸 뒤 지난 시간(ms). Redis가 직접 센다 (두 컴퓨터의 시계 차이와 상관없음)
-    # 재시도로 다시 꺼내면 0부터 다시 센다. 꺼낸 워커가 없으면 None
+async def measure_idle_ms(redis_client, job):
+    # 워커가 이 작업을 꺼낸 뒤, 또는 마지막으로 살아 있다고 알린(#48) 뒤 지난 시간(ms). 워커가 죽었는지 판단에 쓴다
+    # 학습 중에는 알림마다 0으로 돌아가므로 "시작한 뒤 지난 시간"으로는 쓰지 않는다 (#148). 꺼낸 워커가 없으면 None
     pending = await redis_client.xpending_range(
         TRAIN_STREAM, TRAIN_WORKER_GROUP, job["message_id"], job["message_id"], 1
     )
     return pending[0]["time_since_delivered"] if pending else None
+
+
+# 워커가 이 작업을 시작한 뒤 지난 시간(ms). 워커가 Redis 시계로 적은 started_ms와 지금 Redis 시계의 차이 (#148)
+# 재시도하면 워커가 다시 적어 0부터. 시작 전이면 None
+async def measure_elapsed_ms(redis_client, job):
+    if not job.get("started_ms"):
+        return None
+    seconds, microseconds = await redis_client.time()
+    return seconds * 1000 + microseconds // 1000 - int(job["started_ms"])
 
 
 async def count_train_jobs_by_status(redis_client):

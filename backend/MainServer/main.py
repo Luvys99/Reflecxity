@@ -33,7 +33,8 @@ from train_queue import (
     create_group_if_missing,
     enqueue_train_job,
     find_train_job,
-    measure_working_ms,
+    measure_elapsed_ms,
+    measure_idle_ms,
 )
 from translation_limit import release_translation_chars, reserve_translation_chars
 from tts_queue import enqueue_tts_job, wait_for_tts_result
@@ -144,7 +145,7 @@ app.add_middleware(
 )
 
 MODEL_SERVER_API_URL = config.get("MODEL_SERVER", "api_url")
-# 학습 시간 초과 (초). 워커가 작업을 꺼낸 뒤 이 시간이 지나도 안 끝나면 실패로 응답한다 (워커가 죽고 다시 안 켜진 경우)
+# 학습 시간 초과 (초). 워커가 이 시간 동안 살아 있다는 알림(#48)도 없으면 실패로 응답한다 (워커가 죽고 다시 안 켜진 경우)
 # 기본 10분: 학습(참고 토막 고르기)은 1분 녹음 약 30초라(#139) 워커가 죽고 다시 안 켜진 경우만 걸린다. 원래 값은 6시간이었다 (#11, #42)
 MODEL_GENERATION_TIMEOUT_SECONDS = int(os.environ.get("MODEL_GENERATION_TIMEOUT", 600))
 # TTS 결과를 기다리는 최대 시간 (초). 워커 시도 3번 × 약 15~20초에 여유를 둔 값 (#38)
@@ -377,13 +378,14 @@ async def read_training_status(user_uuid):
     if job["status"] == "queued":
         return {"status": "queued", "position": position}
 
-    # progress: 워커가 너무 오래 쥐고 있으면 (죽고 다시 안 켜짐) 실패로 응답한다. 작업 정보는 바꾸지 않는다
-    elapsed_ms = await measure_working_ms(redis_client, job)
-    if elapsed_ms is not None and elapsed_ms >= MODEL_GENERATION_TIMEOUT_SECONDS * 1000:
-        logging.error(f"모델 생성 시간 초과: {user_uuid}: {elapsed_ms / 1000:.0f}초")
+    # progress: 워커가 너무 오래 소식이 없으면 (죽고 다시 안 켜짐) 실패로 응답한다. 작업 정보는 바꾸지 않는다
+    idle_ms = await measure_idle_ms(redis_client, job)
+    if idle_ms is not None and idle_ms >= MODEL_GENERATION_TIMEOUT_SECONDS * 1000:
+        logging.error(f"모델 생성 시간 초과: {user_uuid}: {idle_ms / 1000:.0f}초")
         return {"status": "fail", "error": "모델 생성 시간 초과"}
     response = {"status": "progress", "position": position}
-    # 학습을 시작한 지 지난 시간: 앱이 남은 시간을 보여 준다 (#89)
+    # 학습을 시작한 지 지난 시간: 앱이 남은 시간을 보여 준다 (#89, #148)
+    elapsed_ms = await measure_elapsed_ms(redis_client, job)
     if elapsed_ms is not None:
         response["elapsed_seconds"] = elapsed_ms // 1000
     return response

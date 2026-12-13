@@ -22,8 +22,13 @@ def fake_worker_takes_next_job(test_redis):
         train_queue.TRAIN_WORKER_GROUP, "test-worker", {train_queue.TRAIN_STREAM: ">"}, count=1
     )
     job_id = result[0][1][0][1]["job_id"]
-    test_redis.hset(train_queue.job_key(job_id), "status", "progress")
+    test_redis.hset(train_queue.job_key(job_id), mapping={"status": "progress", "started_ms": redis_now_ms(test_redis)})
     return job_id
+
+
+def redis_now_ms(test_redis):
+    seconds, microseconds = test_redis.time()
+    return seconds * 1000 + microseconds // 1000
 
 
 def set_status(test_redis, user_uuid, status):
@@ -83,6 +88,17 @@ def test_학습_중이면_시작한_지_지난_초를_주고_대기_중이면_�
     assert isinstance(response_a["elapsed_seconds"], int)
     assert 0 <= response_a["elapsed_seconds"] < 5
     assert "elapsed_seconds" not in get_training(api, "userB")
+
+
+def test_워커가_살아_있다고_알려도_지난_시간은_줄지_않는다(api, test_redis):
+    # 학습 워커는 30초마다 XCLAIM으로 알린다(#48). 그때 XPENDING의 시간이 0이 돼 남은 시간이 되돌아갔다 (#148)
+    request_training(api, "userA")
+    job_id = fake_worker_takes_next_job(test_redis)
+    test_redis.hset(train_queue.job_key(job_id), "started_ms", redis_now_ms(test_redis) - 40_000)  # 40초 전에 시작
+    message_id = test_redis.xrange(train_queue.TRAIN_STREAM)[0][0]
+    test_redis.xclaim(train_queue.TRAIN_STREAM, train_queue.TRAIN_WORKER_GROUP, "test-worker", 0, [message_id])
+
+    assert get_training(api, "userA")["elapsed_seconds"] >= 40
 
 
 def test_앞_작업이_끝나면_대기_순서가_당겨진다(api, test_redis):
