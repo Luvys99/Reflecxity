@@ -1,8 +1,8 @@
 @echo off
 setlocal enabledelayedexpansion
-title RVC CLI Installer
+title Reflecxity Model Server Installer
 
-echo Welcome to the RVC CLI Installer!
+echo Reflecxity Model Server Installer
 echo.
 
 set "INSTALL_DIR=%cd%"
@@ -16,7 +16,7 @@ call :install_miniconda
 call :create_conda_env
 call :install_dependencies
 
-echo RVC CLI has been installed successfully!
+echo Model Server has been installed successfully!
 echo.
 pause
 exit /b 0
@@ -67,7 +67,6 @@ echo Installing dependencies...
 call "%MINICONDA_DIR%\condabin\conda.bat" activate "%ENV_DIR%" || goto :error
 pip install "setuptools<70" || goto :error
 pip install -r "%INSTALL_DIR%\requirements.txt" || goto :error
-pip install torch==2.3.1 torchvision==0.18.1 torchaudio==2.3.1 --upgrade --index-url https://download.pytorch.org/whl/cu121 || goto :error
 call "%MINICONDA_DIR%\condabin\conda.bat" deactivate
 echo Dependencies installation complete.
 echo.

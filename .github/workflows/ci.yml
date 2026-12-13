@@ -95,7 +95,7 @@ jobs:
       - name: 설치
         run: |
           pip install -r backend/MainServer/requirements.txt -r backend/MainServer/requirements-dev.txt
-          pip install -r backend/ModelServer/requirements-ci.txt --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install -r backend/ModelServer/requirements-ci.txt
 
       - name: ruff
         working-directory: backend
