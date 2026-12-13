@@ -5,7 +5,7 @@
     <string name="input_hint">번역할 말을 쓰거나
 아래 말하기 버튼을 눌러 말해 보세요</string>
     <string name="result_hint">번역한 문장이 여기에 나와요</string>
-    <string name="learning_guideline">1. 조용한 곳에서 녹음할수록 내 목소리와 더 닮아요.\n2. 모두 합쳐 1분 이상 녹음해 주세요. 여러 번 나눠 녹음해도 돼요.\n3. 평소 말투로 또렷하게 읽어 주세요. 번역한 말도 그 말투를 따라 해요. 녹음하는 동안 읽을 글도 보여 드려요.</string>
+    <string name="learning_guideline">1. 조용한 곳에서 녹음할수록 내 목소리와 더 닮아요.\n2. 모두 합쳐 1분 이상 녹음해 주세요. 여러 번 나눠 녹음해도 돼요. 길게 녹음할수록 더 닮지만 학습도 길어져요.\n3. 평소 말투로 또렷하게 읽어 주세요. 번역한 말도 그 말투를 따라 해요. 녹음하는 동안 읽을 글도 보여 드려요.</string>
     <string name="learning_error">녹음 소리가 작거나, 녹음이 짧거나, 주변 소리가 컸을 수 있어요. 조용한 곳에서 처음부터 다시 녹음해 주세요.</string>
     <string name="kor">한국어</string>
     <string name="eng">영어</string>
@@ -21,8 +21,8 @@
     <string name="intro_step1_time">1분</string>
     <string name="intro_step1_body">조용한 곳에서 책이나 기사를 소리 내어 읽어 주세요. 여러 번 나눠 녹음해도 돼요.</string>
     <string name="intro_step2_title">목소리 학습</string>
-    <string name="intro_step2_time">1분 안쪽</string>
-    <string name="intro_step2_body">서버가 녹음에서 가장 깨끗하고 또렷한 부분을 골라 내 목소리로 기억해요. 앱을 꺼도 계속돼요.</string>
+    <string name="intro_step2_time">약 7분</string>
+    <string name="intro_step2_body">서버가 녹음으로 내 목소리와 말투를 배워요. 앱을 꺼도 계속되고, 끝나면 알림으로 알려 드려요.</string>
     <string name="intro_step3_title">내 목소리로 말하기</string>
     <string name="intro_step3_time">약 3초</string>
     <string name="intro_step3_body">한국어로 쓰거나 말하면 영어로 번역해 내 목소리로 들려 드려요.</string>
@@ -116,7 +116,7 @@
     <string name="retrain_body">녹음이 시끄러웠거나 목소리가 바뀌었을 때 써요.</string>
     <string name="retrain_step1">지금 목소리 모델과 서버에 올린 녹음을 지워요. 되돌릴 수 없어요.</string>
     <string name="retrain_step2">새로 1분 이상 녹음해요. 이 기기에 남은 녹음을 다시 써도 돼요.</string>
-    <string name="retrain_step3">학습은 1분 안쪽으로 끝나요.</string>
+    <string name="retrain_step3">학습은 녹음 1분 기준 약 7분 걸려요.</string>
     <string name="retrain_button">지우고 다시 학습하기</string>
     <string name="retrain_wait">학습을 마친 직후 5분 동안은 다시 학습할 수 없어요. %1$d분 %2$02d초 남았어요.</string>
     <string name="retrain_confirm_title">정말 지울까요?</string>
@@ -140,8 +140,8 @@
     <string name="step_train_wait">순서 기다리는 중 · 앞에 %1$d명</string>
     <string name="step_train_fail">목소리 학습 실패</string>
     <string name="training_tips_title">기다리는 동안</string>
-    <string name="training_tip1">녹음에서 잡음이 적고 또렷한 부분을 골라, 번역한 말을 그 목소리와 말투로 읽어요.</string>
-    <string name="training_tip2">학습 시간은 녹음 길이에 따라 달라요. 녹음 1분이면 30초쯤이에요.</string>
+    <string name="training_tip1">녹음으로 내 목소리와 말투를 배워, 번역한 말을 내 목소리로 읽어요. 녹음이 깨끗할수록 더 닮아요.</string>
+    <string name="training_tip2">학습 시간은 녹음 길이에 따라 달라요. 녹음 1분이면 7분쯤이에요.</string>
     <string name="training_done_title">내 목소리가 준비됐어요</string>
     <string name="training_done_body">이제 한국어로 쓰거나 말하면 내 목소리로 영어를 들려 드려요.</string>
     <string name="training_done_button">말해 보러 가기</string>
