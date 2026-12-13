@@ -22,7 +22,7 @@ TTS 워커 2 ─HTTP─┴→ GPT-SoVITS 서버 1개    TTS 워커 2 = 엔진 2 
 
 ```
 TTS 워커 (GPT-SoVITS 폴더에서 runtime\python.exe tts_worker.py --number N)
-  켜질 때: Engine() — 공용 모델(BERT·HuBERT) + 기본 모델을 올린다
+  켜질 때: Engine() — 공용 모델(BERT·HuBERT) + 기본 모델을 올리고, 공개 녹음(Zeroth-Korean)으로 한국어·영어를 한 번씩 읽어 둔다 (안 하면 첫 요청 약 14초)
   작업마다 run_tts_job:
     ① 문장 / 참고 토막 / 학습한 모델이 없으면 JobFailed (재시도 없음)
     ② engine.use_model: 지금 든 모델과 다르면 그 사용자의 gpt.ckpt·sovits.pth로 바꿔 끼우기 (약 2.2초)
@@ -49,6 +49,5 @@ TTS 워커 (GPT-SoVITS 폴더에서 runtime\python.exe tts_worker.py --number N)
 
 ## 한계·다음 이슈
 
-- **워커를 켠 뒤 첫 요청이 약 14초** (처음 한 번 준비). 켜질 때 미리 한 번 읽어 두면 된다 (#54와 같은 방식)
 - GPT-SoVITS는 RVC보다 GPU를 많이 써서, 워커를 늘려도 GPU 1대의 총 처리량은 거의 그대로다. 워커 수의 이점은 "바로 시작"이고 처리량은 GPU 수에 달렸다 → 부하 테스트에서 잰다
 - #150 전에 학습한 사용자는 모델이 없어 `학습한 모델 없음`으로 실패한다 (다시 학습)

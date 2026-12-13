@@ -70,4 +70,6 @@ if __name__ == "__main__":
 
     worker_number = read_worker_number()
     os.chdir(os.environ.get("GPT_SOVITS_DIR", DEFAULT_GPT_SOVITS_DIR))
-    create_tts_worker(connect_redis(), Engine(), worker_number).run_forever()
+    engine = Engine()
+    engine.warm_up()  # 작업을 받기 전에 (안 하면 첫 요청만 약 14초)
+    create_tts_worker(connect_redis(), engine, worker_number).run_forever()

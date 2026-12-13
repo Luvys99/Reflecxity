@@ -77,6 +77,7 @@ C:\dev\gpt-sovits\runtime\python.exe tts_worker.py --number 1 # TTS 워커 (사�
 ```
 
 - TTS 워커를 더 켜면(`--number 2`) 워커마다 엔진을 따로 들어 서로 다른 사용자를 동시에 읽습니다. 워커 하나가 GPU 메모리를 더 씁니다
+- TTS 워커는 켜질 때 `backend/ModelServer/assets/warmup_ko.wav`로 한 번 읽어 둡니다(안 하면 첫 요청만 약 14초). 이 녹음은 [Zeroth-Korean](https://openslr.org/40/)(CC BY 4.0) 126번 화자의 문장입니다
 
 - Main Server(다른 컴퓨터)에서 접속하려면 Windows 방화벽에서 48000 포트를 허용합니다.
 - 동작 확인은 Main까지 켜고 아래 "Main Server 실행"의 동작 확인으로 봅니다.

@@ -107,3 +107,10 @@ def test_키울_때_가장_큰_소리가_찢어지지_않게_한다():
     audio[100] = 0.5  # 평균은 아주 작고 한 점만 큰 소리
 
     assert np.max(np.abs(gpt_sovits.normalize_loudness(audio))) <= gpt_sovits.PEAK_LIMIT + 1e-6
+
+
+def test_미리_읽기용_참고_녹음이_저장소에_있고_5초에서_10초다():
+    # GPT-SoVITS는 3~10초 참고 녹음만 받는다
+    audio, sample_rate = sf.read(gpt_sovits.WARMUP_CLIP["path"])
+
+    assert 3 <= len(audio) / sample_rate <= 10

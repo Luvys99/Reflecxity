@@ -12,6 +12,15 @@ import numpy as np
 
 MODEL_FILES = {"gpt": "gpt.ckpt", "sovits": "sovits.pth"}
 
+# 워커가 켜질 때 미리 한 번 읽어 둘 때 쓰는 참고 녹음 (#152). 안 하면 첫 요청만 약 14초 걸린다
+# Zeroth-Korean(CC BY 4.0) 126번 화자 126_003_0149, 6.6초
+WARMUP_CLIP = {
+    "path": os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "warmup_ko.wav"),
+    "text": "특히 중소형 빌딩은 개인투자자의 전폭적인 지지를 받고 있다",
+    "language": "ko",
+}
+WARMUP_TEXTS = ("안녕하세요, 반갑습니다.", "Nice to meet you.")
+
 # 반복 오류("이이이…")를 결과 길이로 알아챈다: 2초 + 글자당 시간보다 길면 다시 만든다 (#152)
 # 기준은 #136·#150 결과 180개의 실제 길이: 정상은 한국어 0.16~0.36초/자(짧은 문장은 앞뒤 무음으로 김), 영어 0.05~0.14초/자,
 # 반복 오류는 영어 0.24~0.27초/자(9~15초)였다
@@ -69,6 +78,15 @@ class Engine:
 
         self.tts = TTS(TTS_Config(os.path.join("GPT_SoVITS", "configs", "tts_infer.yaml")))
         self.loaded_model_dir = None
+
+    # 첫 읽기는 GPU 준비 때문에 오래 걸려서, 작업을 받기 전에 한국어·영어를 한 번씩 읽어 둔다
+    def warm_up(self):
+        t = time.perf_counter()
+        for text in WARMUP_TEXTS:
+            self.synthesize(
+                text, text_language(text), WARMUP_CLIP["path"], WARMUP_CLIP["text"], WARMUP_CLIP["language"]
+            )
+        print(f"[TTS] 미리 읽기 {time.perf_counter() - t:.2f}s", flush=True)
 
     # 다른 사용자 모델이면 바꿔 끼운다 (3060에서 약 2.2초). 같은 사용자가 이어서 쓰면 그대로
     def use_model(self, model_dir):
