@@ -17,6 +17,9 @@ MODEL_FILES = {"gpt": "gpt.ckpt", "sovits": "sovits.pth"}
 # 반복 오류는 영어 0.24~0.27초/자(9~15초)였다
 BASE_SECONDS = 2.0
 SECONDS_PER_CHAR = {"ko": 0.3, "en": 0.11}
+# 반대로 말이 잘려 너무 짧게 끝나기도 한다 ("Thank you so much." → 0.38초, #152 실제 확인)
+# 정상 결과 중 가장 빠른 것은 한국어 0.16초/자, 영어 0.05초/자였다
+MIN_SECONDS_PER_CHAR = {"ko": 0.1, "en": 0.035}
 MAX_TRIES = 3  # 처음 1번 + 다시 2번 (시드가 매번 달라 다시 만들면 대부분 정상)
 
 # 결과 음량. 엔진 결과가 참고 녹음보다 15~25dB 작게 나와서(#136) 일정한 크기로 맞춘다
@@ -29,8 +32,16 @@ def text_language(text):
     return "ko" if re.search("[가-힣]", text) else "en"
 
 
+def spoken_chars(text):
+    return len(text.replace(" ", ""))
+
+
 def max_seconds(text, language):
-    return BASE_SECONDS + SECONDS_PER_CHAR[language] * len(text.replace(" ", ""))
+    return BASE_SECONDS + SECONDS_PER_CHAR[language] * spoken_chars(text)
+
+
+def min_seconds(text, language):
+    return MIN_SECONDS_PER_CHAR[language] * spoken_chars(text)
 
 
 # 평균 크기(RMS)를 목표에 맞추되, 가장 큰 소리가 찢어지지 않게 줄인다
@@ -85,15 +96,15 @@ class Engine:
         return sample_rate, to_float(audio)
 
 
-# 사용자 모델 + 1등 참고 토막으로 읽고, 반복 오류면 다시 만든다. 결과는 음량을 맞춘 wav bytes
-# 다시 만들어도 계속 길면 RuntimeError → TTS 워커가 작업 전체를 다시 시도한다
+# 사용자 모델 + 1등 참고 토막으로 읽고, 반복(너무 김)·잘림(너무 짧음)이면 다시 만든다. 결과는 음량을 맞춘 wav bytes
+# 다시 만들어도 계속 비정상이면 RuntimeError → TTS 워커가 작업 전체를 다시 시도한다
 def read_with_my_voice(engine, text, clips, reference_dir, model_dir):
     import soundfile as sf
 
     engine.use_model(model_dir)
     clip = clips[0]
     language = text_language(text)
-    limit = max_seconds(text, language)
+    shortest, longest = min_seconds(text, language), max_seconds(text, language)
     for attempt in range(1, MAX_TRIES + 1):
         t = time.perf_counter()
         sample_rate, audio = engine.synthesize(
@@ -101,8 +112,8 @@ def read_with_my_voice(engine, text, clips, reference_dir, model_dir):
         )
         seconds = len(audio) / sample_rate
         print(f"[TTS] {seconds:.1f}초 음성 {time.perf_counter() - t:.2f}s ({attempt}번째)", flush=True)
-        if seconds <= limit:
+        if shortest <= seconds <= longest:
             buffer = io.BytesIO()
             sf.write(buffer, normalize_loudness(audio), sample_rate, format="wav")
             return buffer.getvalue()
-    raise RuntimeError(f"반복 오류: {MAX_TRIES}번 모두 {limit:.1f}초보다 길다")
+    raise RuntimeError(f"길이 이상: {MAX_TRIES}번 모두 {shortest:.1f}~{longest:.1f}초 밖")

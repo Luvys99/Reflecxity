@@ -68,9 +68,19 @@ def test_글자_수에_비해_너무_길면_반복_오류로_보고_다시_만�
 def test_다시_만들어도_계속_길면_RuntimeError():
     engine = FakeEngine(15.0, 15.0, 15.0)
 
-    with pytest.raises(RuntimeError, match="반복 오류"):
+    with pytest.raises(RuntimeError, match="길이 이상"):
         gpt_sovits.read_with_my_voice(engine, "Thank you so much.", CLIPS, "reference", "model")
     assert len(engine.synthesized) == gpt_sovits.MAX_TRIES
+
+
+def test_말이_잘려_너무_짧으면_다시_만든다():
+    # 실제로 "Thank you so much."가 0.38초로 나왔다 (#152)
+    engine = FakeEngine(0.38, 1.5)
+
+    audio, _ = read_wav(gpt_sovits.read_with_my_voice(engine, "Thank you so much.", CLIPS, "reference", "model"))
+
+    assert len(engine.synthesized) == 2
+    assert len(audio) / SAMPLE_RATE == pytest.approx(1.5, abs=0.01)
 
 
 def test_정상_길이의_기준은_실제_결과보다_넉넉하다():
@@ -78,6 +88,9 @@ def test_정상_길이의_기준은_실제_결과보다_넉넉하다():
     assert gpt_sovits.max_seconds("정말 감사합니다.", "ko") > 2.86
     assert gpt_sovits.max_seconds("Wow, the view here is amazing! Would you mind taking a picture of us?", "en") > 7.56
     assert gpt_sovits.max_seconds("Wow, the view here is amazing! Would you mind taking a picture of us?", "en") < 9.2
+    # 정상 결과 중 가장 짧았던 것 (#150): 영어 "Where is the restroom?" 1.74초, 한국어 "화장실이 어디예요?" 1.78초
+    assert gpt_sovits.min_seconds("Where is the restroom?", "en") < 1.74
+    assert gpt_sovits.min_seconds("화장실이 어디예요?", "ko") < 1.78
 
 
 def test_작게_나온_결과를_일정한_크기로_키운다():
