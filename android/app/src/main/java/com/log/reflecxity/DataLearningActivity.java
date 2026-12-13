@@ -96,8 +96,8 @@ public class DataLearningActivity extends AppCompatActivity {
     private Runnable updateRecordingTime;
     private TextView txtRecordingTime;
 
-    // 학습에 필요한 녹음 길이 (Main 서버가 아니라 앱이 정한 조건)
-    private static final long MIN_TRAINING_MS = 5 * 60 * 1000;
+    // 학습에 필요한 녹음 길이 (Main 서버가 아니라 앱이 정한 조건). 1분이면 참고 토막 후보가 10개쯤 나온다 (#140)
+    private static final long MIN_TRAINING_MS = 60 * 1000;
     private View progressCard;
     private View tipsRow;
     private View recordingPanel;
@@ -136,6 +136,7 @@ public class DataLearningActivity extends AppCompatActivity {
         txtProgressMessage = findViewById(R.id.txt_progress_message);
         txtListHeader = findViewById(R.id.txt_list_header);
         progressTotal = findViewById(R.id.progress_total);
+        progressTotal.setMax((int) (MIN_TRAINING_MS / 1000));
         txtReadText = findViewById(R.id.txt_read_text);
         readTexts = getResources().getStringArray(R.array.record_read_texts);
         findViewById(R.id.button_next_text).setOnClickListener(v -> showNextReadText());
@@ -349,7 +350,7 @@ public class DataLearningActivity extends AppCompatActivity {
             String formattedDuration = formatDuration(totalDuration);
             new MaterialAlertDialogBuilder(this)
                     .setTitle(getString(R.string.record_submit_title, selectedFiles.size()))
-                    .setMessage(getString(R.string.record_submit_message, formattedDuration, TrainingTime.estimateMinutes(totalDuration)))
+                    .setMessage(getString(R.string.record_submit_message, formattedDuration, formatKoreanDuration(TrainingTime.estimateSeconds(totalDuration) * 1000)))
                     .setPositiveButton(R.string.record_submit, (dialog, which) -> submitSelectedFiles())
                     .setNegativeButton(R.string.cancel, null)
                     .show();
@@ -389,7 +390,7 @@ public class DataLearningActivity extends AppCompatActivity {
         return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds);
     }
 
-    // 모은 녹음 길이를 "모은 녹음" 카드에 보여 준다: 5분까지 얼마나 남았는지 (#82)
+    // 모은 녹음 길이를 "모은 녹음" 카드에 보여 준다: 1분까지 얼마나 남았는지 (#82, #140)
     private void updateTotalProgress() {
         long total = calculateTotalDuration(audioFiles);
         txtTotalRecorded.setText(formatShortDuration(total));

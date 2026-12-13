@@ -5,7 +5,7 @@
     <string name="input_hint">번역할 말을 쓰거나
 아래 말하기 버튼을 눌러 말해 보세요</string>
     <string name="result_hint">번역한 문장이 여기에 나와요</string>
-    <string name="learning_guideline">1. 조용한 곳에서 녹음할수록 내 목소리와 더 닮아요.\n2. 모두 합쳐 5분 이상 녹음해 주세요. 여러 번 나눠 녹음해도 돼요.\n3. 책이나 기사를 천천히 또박또박 읽어 주세요. 녹음하는 동안 읽을 글도 보여 드려요.\n\n목소리 높이는 학습할 때 자동으로 맞춰요.</string>
+    <string name="learning_guideline">1. 조용한 곳에서 녹음할수록 내 목소리와 더 닮아요.\n2. 모두 합쳐 1분 이상 녹음해 주세요. 여러 번 나눠 녹음해도 돼요.\n3. 평소 말투로 또렷하게 읽어 주세요. 번역한 말도 그 말투를 따라 해요. 녹음하는 동안 읽을 글도 보여 드려요.</string>
     <string name="learning_error">녹음 소리가 작거나, 녹음이 짧거나, 주변 소리가 컸을 수 있어요. 조용한 곳에서 처음부터 다시 녹음해 주세요.</string>
     <string name="kor">한국어</string>
     <string name="eng">영어</string>
@@ -14,15 +14,15 @@
 
     <!-- 시작하기 (#80) -->
     <string name="intro_hero_title">어디서든 내 목소리로,\n외국어로 말해요</string>
-    <string name="intro_hero_body">여행 전에 5분만 녹음하면\n번역한 문장을 내 목소리로 들려 드려요</string>
+    <string name="intro_hero_body">여행 전에 1분만 녹음하면\n번역한 문장을 내 목소리로 들려 드려요</string>
     <string name="intro_steps_title">이렇게 사용해요</string>
     <string name="intro_steps_body">처음 한 번만 녹음하고 학습하면 돼요</string>
     <string name="intro_step1_title">녹음하기</string>
-    <string name="intro_step1_time">5분</string>
+    <string name="intro_step1_time">1분</string>
     <string name="intro_step1_body">조용한 곳에서 책이나 기사를 소리 내어 읽어 주세요. 여러 번 나눠 녹음해도 돼요.</string>
     <string name="intro_step2_title">목소리 학습</string>
-    <string name="intro_step2_time">약 5분</string>
-    <string name="intro_step2_body">서버가 내 목소리를 배우고, 목소리 높이도 자동으로 맞춰요. 앱을 꺼도 계속돼요.</string>
+    <string name="intro_step2_time">1분 안쪽</string>
+    <string name="intro_step2_body">서버가 녹음에서 가장 깨끗하고 또렷한 부분을 골라 내 목소리로 기억해요. 앱을 꺼도 계속돼요.</string>
     <string name="intro_step3_title">내 목소리로 말하기</string>
     <string name="intro_step3_time">약 3초</string>
     <string name="intro_step3_body">한국어로 쓰거나 말하면 영어로 번역해 내 목소리로 들려 드려요.</string>
@@ -60,11 +60,11 @@
     <string name="record_title">목소리 녹음</string>
     <string name="record_guide_title">녹음 안내</string>
     <string name="record_collected">모은 녹음</string>
-    <string name="record_goal">/ 5:00</string>
+    <string name="record_goal">/ 1:00</string>
     <string name="record_need_more">%1$s 더 녹음하면 학습할 수 있어요</string>
     <string name="record_enough">학습할 수 있어요. 녹음을 골라 제출해 주세요</string>
     <string name="record_tip1">조용한 곳에서</string>
-    <string name="record_tip2">천천히 또박또박</string>
+    <string name="record_tip2">평소 말투로</string>
     <string name="record_tip3">책이나 기사 읽기</string>
     <string name="record_list_count">녹음 %1$d개</string>
     <string name="record_read_label">이 글을 소리 내어 읽어 보세요</string>
@@ -76,8 +76,8 @@
     <string name="record_delete">지우기</string>
     <string name="record_submit">학습 시작</string>
     <string name="record_submit_title">녹음 %1$d개로 학습할까요?</string>
-    <string name="record_submit_message">녹음 길이 %1$s\n예상 학습 시간 약 %2$d분\n\n학습을 시작하면 녹음을 서버로 올려요. 앱을 꺼도 괜찮고, 끝나면 알림으로 알려 드려요.</string>
-    <string name="record_too_short">녹음이 %1$s 더 필요해요. 모두 합쳐 5분 이상이어야 학습할 수 있어요.</string>
+    <string name="record_submit_message">녹음 길이 %1$s\n예상 학습 시간 약 %2$s\n\n학습을 시작하면 녹음을 서버로 올려요. 앱을 꺼도 괜찮고, 끝나면 알림으로 알려 드려요.</string>
+    <string name="record_too_short">녹음이 %1$s 더 필요해요. 모두 합쳐 1분 이상이어야 학습할 수 있어요.</string>
     <string name="cancel">취소</string>
     <string name="ok">확인</string>
     <string name="dont_show_again">다시 보지 않기</string>
@@ -101,9 +101,6 @@
     <string name="settings_title">설정</string>
     <string name="settings_section_voice">내 목소리</string>
     <string name="settings_section_device">기기</string>
-    <string name="settings_pitch">목소리 높이</string>
-    <string name="settings_pitch_desc">학습할 때 잰 높이로 자동으로 맞춰요</string>
-    <string name="settings_pitch_auto">자동</string>
     <string name="settings_retrain">다시 학습하기</string>
     <string name="settings_retrain_desc">새로 녹음해서 목소리를 다시 배워요</string>
     <string name="settings_erase">이 기기에서 로그아웃</string>
@@ -113,20 +110,13 @@
     <string name="settings_erase_title">로그아웃할까요?</string>
     <string name="settings_erase_message">이 기기에서 로그인 정보를 지워요. 서버의 녹음과 목소리 모델은 남아서, 같은 구글 계정으로 로그인하면 다시 쓸 수 있어요.\n\n서버에서도 완전히 지우려면 \"다시 학습하기\"를 써 주세요.</string>
     <string name="settings_no_user">사용자 정보를 찾을 수 없어요. 문제가 계속되면 앱을 다시 설치해 주세요.</string>
-    <string name="pitch_title">목소리 높이</string>
-    <string name="pitch_body">학습할 때 내 녹음 높이를 재서, 번역한 말이 내 목소리 높이로 나오게 자동으로 맞췄어요. 어색하면 직접 조절해 보세요.</string>
-    <string name="pitch_current_auto">지금: 자동</string>
-    <string name="pitch_low">낮게 −12</string>
-    <string name="pitch_mid">기계 음성 그대로 0</string>
-    <string name="pitch_high">높게 +12</string>
-    <string name="save">저장</string>
 
     <!-- 다시 학습·옮기기 (#91) -->
     <string name="retrain_title">목소리를 처음부터\n다시 배울까요?</string>
     <string name="retrain_body">녹음이 시끄러웠거나 목소리가 바뀌었을 때 써요.</string>
     <string name="retrain_step1">지금 목소리 모델과 서버에 올린 녹음을 지워요. 되돌릴 수 없어요.</string>
-    <string name="retrain_step2">새로 5분을 녹음해요. 이 기기에 남은 녹음을 다시 써도 돼요.</string>
-    <string name="retrain_step3">학습은 약 5분 걸리고, 목소리 높이도 다시 맞춰요.</string>
+    <string name="retrain_step2">새로 1분 이상 녹음해요. 이 기기에 남은 녹음을 다시 써도 돼요.</string>
+    <string name="retrain_step3">학습은 1분 안쪽으로 끝나요.</string>
     <string name="retrain_button">지우고 다시 학습하기</string>
     <string name="retrain_wait">학습을 마친 직후 5분 동안은 다시 학습할 수 없어요. %1$d분 %2$02d초 남았어요.</string>
     <string name="retrain_confirm_title">정말 지울까요?</string>
@@ -149,8 +139,8 @@
     <string name="step_train_wait">순서 기다리는 중 · 앞에 %1$d명</string>
     <string name="step_train_fail">목소리 학습 실패</string>
     <string name="training_tips_title">기다리는 동안</string>
-    <string name="training_tip1">학습 끝에 내 목소리 높이를 재서, 번역한 말을 내 목소리 높이로 자동으로 맞춰요.</string>
-    <string name="training_tip2">학습 시간은 녹음 길이에 따라 달라요. 녹음 5분이면 약 5분이에요.</string>
+    <string name="training_tip1">녹음에서 잡음이 적고 또렷한 부분을 골라, 번역한 말을 그 목소리와 말투로 읽어요.</string>
+    <string name="training_tip2">학습 시간은 녹음 길이에 따라 달라요. 녹음 1분이면 30초쯤이에요.</string>
     <string name="training_done_title">내 목소리가 준비됐어요</string>
     <string name="training_done_body">이제 한국어로 쓰거나 말하면 내 목소리로 영어를 들려 드려요.</string>
     <string name="training_done_button">말해 보러 가기</string>

@@ -75,8 +75,6 @@ public class MainActivity extends AppCompatActivity {
     private String ttsText;
     private String uuid;
     private String cacheTextTranslated;
-    private int ttsPitch;
-    private int previousPitch = 0;
     private boolean isFirstTts;
 
     private MediaPlayer mediaPlayer;
@@ -182,20 +180,18 @@ public class MainActivity extends AppCompatActivity {
             public void onClick(View v) {
                 uuid = sharedPreferences.getString("UUID", null);
                 ttsText = translatedText.getText().toString();
-                ttsPitch = sharedPreferences.getInt("tts_pitch", SettingsActivity.PITCH_NOT_SET);
 
                 if (ttsText != null && !ttsText.trim().isEmpty()) {
-                    if (ttsText.equals(previousTtsText) && cachedTtsFile != null && cachedTtsFile.exists() && ttsPitch == previousPitch) {
+                    if (ttsText.equals(previousTtsText) && cachedTtsFile != null && cachedTtsFile.exists()) {
                         // 텍스트가 이전과 같고 캐시된 파일이 있다면 재생
                         playTTS(cachedTtsFile);
                         Log.d("TTS Module", "Play Cached TTS");
                     } else {
                         // 텍스트가 변경되었거나 캐시된 파일이 없으면 새로 요청
                         previousTtsText = ttsText; // 이전 텍스트 업데이트
-                        previousPitch = ttsPitch;
                         tts.setVisibility(View.GONE); // 버튼 비활성화
                         progressBarTtsLoading.setVisibility(View.VISIBLE);
-                        requestTTS(uuid, ttsText, ttsPitch);
+                        requestTTS(uuid, ttsText);
                         Log.d("TTS Module", "request TTS");
                     }
                 } else {
@@ -524,7 +520,7 @@ private void translateText(String originalText) {
         }
     }
 
-    private void requestTTS(String userUuid, String ttsText, int ttsPitch) {
+    private void requestTTS(String userUuid, String ttsText) {
         OkHttpClient client = MainApi.newClientBuilder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
@@ -532,13 +528,9 @@ private void translateText(String originalText) {
                 .build();
 
         // FormBody를 사용하여 데이터를 보내기 위한 준비
-        FormBody.Builder formBuilder = new FormBody.Builder()
-                .add("tts_text", ttsText);
-        // 피치를 저장한 적이 없으면 보내지 않는다 → 서버가 자동 피치를 쓴다 (#72)
-        if (ttsPitch != SettingsActivity.PITCH_NOT_SET) {
-            formBuilder.add("pitch", String.valueOf(ttsPitch));
-        }
-        RequestBody requestBody = formBuilder.build();
+        RequestBody requestBody = new FormBody.Builder()
+                .add("tts_text", ttsText)
+                .build();
 
         // 요청 생성
         Request request = new Request.Builder()
